@@ -1,0 +1,1315 @@
+const readingForm = document.querySelector("#readingForm");
+const sourceText = document.querySelector("#sourceText");
+const characterCount = document.querySelector("#characterCount");
+const readerPreview = document.querySelector("#readerPreview");
+const readerText = document.querySelector("#readerText");
+const startReadingButton = document.querySelector("#startReadingButton");
+const editTextButton = document.querySelector("#editTextButton");
+const reviewButton = document.querySelector("#reviewButton");
+const wordCapture = document.querySelector("#wordCapture");
+const selectedWord = document.querySelector("#selectedWord");
+const contextSentence = document.querySelector("#contextSentence");
+const captureCloseButton = document.querySelector("#captureCloseButton");
+const captureCancelButton = document.querySelector("#captureCancelButton");
+const cardForm = document.querySelector("#cardForm");
+const wordMeaning = document.querySelector("#wordMeaning");
+const wordNote = document.querySelector("#wordNote");
+const cardFormError = document.querySelector("#cardFormError");
+const wordList = document.querySelector("#wordList");
+const notebookCount = document.querySelector("#notebookCount");
+const savedCount = document.querySelector("#savedCount");
+const dueCount = document.querySelector("#dueCount");
+const wordSearch = document.querySelector("#wordSearch");
+const editDialog = document.querySelector("#editDialog");
+const editCardForm = document.querySelector("#editCardForm");
+const editContext = document.querySelector("#editContext");
+const editMeaning = document.querySelector("#editMeaning");
+const editNote = document.querySelector("#editNote");
+const editFormError = document.querySelector("#editFormError");
+const editDialogClose = document.querySelector("#editDialogClose");
+const editCancelButton = document.querySelector("#editCancelButton");
+const reviewDialog = document.querySelector("#reviewDialog");
+const reviewCloseButton = document.querySelector("#reviewCloseButton");
+const reviewSession = document.querySelector("#reviewSession");
+const reviewComplete = document.querySelector("#reviewComplete");
+const reviewProgress = document.querySelector("#reviewProgress");
+const reviewProgressBar = document.querySelector("#reviewProgressBar");
+const reviewContext = document.querySelector("#reviewContext");
+const revealAnswerButton = document.querySelector("#revealAnswerButton");
+const reviewAnswer = document.querySelector("#reviewAnswer");
+const reviewWord = document.querySelector("#reviewWord");
+const reviewMeaning = document.querySelector("#reviewMeaning");
+const reviewNoteWrap = document.querySelector("#reviewNoteWrap");
+const reviewNote = document.querySelector("#reviewNote");
+const forgotButton = document.querySelector("#forgotButton");
+const rememberedButton = document.querySelector("#rememberedButton");
+const rememberedCount = document.querySelector("#rememberedCount");
+const forgotCount = document.querySelector("#forgotCount");
+const reviewedCount = document.querySelector("#reviewedCount");
+const completeReviewButton = document.querySelector("#completeReviewButton");
+const exportButton = document.querySelector("#exportButton");
+const importButton = document.querySelector("#importButton");
+const importFileInput = document.querySelector("#importFileInput");
+const importDialog = document.querySelector("#importDialog");
+const importDialogClose = document.querySelector("#importDialogClose");
+const importCancelButton = document.querySelector("#importCancelButton");
+const confirmImportButton = document.querySelector("#confirmImportButton");
+const importFileName = document.querySelector("#importFileName");
+const importReadyCount = document.querySelector("#importReadyCount");
+const importDuplicateCount = document.querySelector("#importDuplicateCount");
+const importInvalidCount = document.querySelector("#importInvalidCount");
+const importMessage = document.querySelector("#importMessage");
+const importDetails = document.querySelector("#importDetails");
+const importIssues = document.querySelector("#importIssues");
+const toast = document.querySelector("#toast");
+
+const STORAGE_KEY = "contextVocab.notebook.v1";
+const SCHEMA_VERSION = 1;
+const APP_NAME = "ContextVocab";
+let toastTimer;
+
+function loadCards() {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (!stored) {
+      return [];
+    }
+
+    const parsed = JSON.parse(stored);
+    const loadedCards =
+      parsed?.version === SCHEMA_VERSION && Array.isArray(parsed.cards)
+        ? parsed.cards
+        : [];
+
+    return loadedCards.filter(
+      (card) =>
+        card &&
+        typeof card.id === "string" &&
+        typeof card.word === "string" &&
+        typeof card.context === "string" &&
+        typeof card.meaning === "string"
+    );
+  } catch (error) {
+    console.error("Could not load ContextVocab cards.", error);
+    return [];
+  }
+}
+
+let cards = loadCards();
+let activeEditCardId = null;
+let reviewQueue = [];
+let currentReviewCard = null;
+let reviewIsRevealed = false;
+let reviewInitialCount = 0;
+let reviewStats = {
+  remembered: 0,
+  forgot: 0,
+  reviewed: 0
+};
+let pendingImport = {
+  cards: [],
+  invalidMessages: []
+};
+
+function updateCharacterCount() {
+  const length = sourceText.value.length;
+  characterCount.textContent = `${length.toLocaleString()} ${
+    length === 1 ? "character" : "characters"
+  }`;
+}
+
+function extractSentence(text, wordStart, wordEnd) {
+  const boundaryPattern =
+    /[.!?]+["'”’)\]]*(?=\s+(?:["'“‘([]?[A-Z0-9]))/g;
+  const abbreviations = /\b(?:e\.g|i\.e|etc|Mr|Mrs|Ms|Dr|vs)\.$/;
+  let sentenceStart = 0;
+  let sentenceEnd = text.length;
+  let match;
+
+  while ((match = boundaryPattern.exec(text)) !== null) {
+    const boundaryEnd = match.index + match[0].length;
+    const beforeBoundary = text.slice(0, boundaryEnd);
+
+    if (abbreviations.test(beforeBoundary)) {
+      continue;
+    }
+
+    if (boundaryEnd <= wordStart) {
+      sentenceStart = boundaryEnd;
+      continue;
+    }
+
+    if (match.index >= wordEnd) {
+      sentenceEnd = boundaryEnd;
+      break;
+    }
+  }
+
+  return text.slice(sentenceStart, sentenceEnd).trim();
+}
+
+function renderWordTokens(paragraphText) {
+  const fragment = document.createDocumentFragment();
+  const wordPattern = /[A-Za-z]+(?:['’][A-Za-z]+)*(?:-[A-Za-z]+)*/g;
+  let lastIndex = 0;
+  let match;
+
+  while ((match = wordPattern.exec(paragraphText)) !== null) {
+    fragment.append(document.createTextNode(paragraphText.slice(lastIndex, match.index)));
+
+    const wordButton = document.createElement("button");
+    wordButton.type = "button";
+    wordButton.className = "word-token";
+    wordButton.textContent = match[0];
+    wordButton.dataset.word = match[0];
+    wordButton.dataset.start = String(match.index);
+    wordButton.dataset.end = String(match.index + match[0].length);
+    wordButton.setAttribute("aria-label", `Capture the word ${match[0]}`);
+    fragment.append(wordButton);
+
+    lastIndex = match.index + match[0].length;
+  }
+
+  fragment.append(document.createTextNode(paragraphText.slice(lastIndex)));
+  return fragment;
+}
+
+function renderReadingText(text) {
+  const paragraphs = text
+    .trim()
+    .split(/\n\s*\n/)
+    .filter(Boolean);
+
+  readerText.replaceChildren();
+
+  paragraphs.forEach((paragraph) => {
+    const element = document.createElement("p");
+    const paragraphText = paragraph.replace(/\s*\n\s*/g, " ");
+    element.append(renderWordTokens(paragraphText));
+    readerText.append(element);
+  });
+}
+
+function resetCaptureForm() {
+  cardForm.reset();
+  cardFormError.hidden = true;
+  cardFormError.textContent = "";
+}
+
+function closeCapture() {
+  wordCapture.hidden = true;
+  wordCapture.classList.remove("is-visible");
+  resetCaptureForm();
+  readerText.querySelectorAll(".word-token.is-selected").forEach((word) => {
+    word.classList.remove("is-selected");
+  });
+}
+
+function showFormError(message, field) {
+  cardFormError.textContent = message;
+  cardFormError.hidden = false;
+  field?.focus();
+}
+
+function showWordCapture(word) {
+  const paragraph = word.closest("p");
+  if (!paragraph) {
+    return;
+  }
+
+  const paragraphText = paragraph.textContent;
+  const start = Number(word.dataset.start);
+  const end = Number(word.dataset.end);
+  const sentence = extractSentence(paragraphText, start, end);
+
+  readerText.querySelectorAll(".word-token.is-selected").forEach((token) => {
+    token.classList.remove("is-selected");
+  });
+  word.classList.add("is-selected");
+
+  selectedWord.textContent = word.dataset.word;
+  contextSentence.value = sentence;
+  wordMeaning.value = "";
+  wordNote.value = "";
+  cardFormError.hidden = true;
+  cardFormError.textContent = "";
+  wordCapture.hidden = false;
+  wordCapture.classList.add("is-visible");
+  wordCapture.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  window.setTimeout(() => {
+    wordCapture.focus({ preventScroll: true });
+  }, 220);
+}
+
+function showToast(message) {
+  window.clearTimeout(toastTimer);
+  toast.textContent = message;
+  toast.classList.add("visible");
+  toastTimer = window.setTimeout(() => {
+    toast.classList.remove("visible");
+  }, 2600);
+}
+
+function persistCards(nextCards) {
+  try {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        version: SCHEMA_VERSION,
+        cards: nextCards
+      })
+    );
+    return true;
+  } catch (error) {
+    console.error("Could not save ContextVocab cards.", error);
+    showToast("This browser could not save your changes. Check its storage settings.");
+    return false;
+  }
+}
+
+function createCardId() {
+  if (window.crypto?.randomUUID) {
+    return window.crypto.randomUUID();
+  }
+
+  return `card-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function normalizedWord(value) {
+  return value.trim().toLocaleLowerCase("en");
+}
+
+function normalizedContext(value) {
+  return value.trim().replace(/\s+/g, " ").toLocaleLowerCase("en");
+}
+
+function cardIdentity(card) {
+  return `${normalizedWord(card.word)}\u0000${normalizedContext(card.context)}`;
+}
+
+function sanitizeImportedCard(rawCard, index) {
+  if (!rawCard || typeof rawCard !== "object" || Array.isArray(rawCard)) {
+    return { error: `Card ${index + 1}: expected an object.` };
+  }
+
+  const word = typeof rawCard.word === "string" ? rawCard.word.trim() : "";
+  const context =
+    typeof rawCard.context === "string" ? rawCard.context.trim() : "";
+  const meaning =
+    typeof rawCard.meaning === "string" ? rawCard.meaning.trim() : "";
+  const note = typeof rawCard.note === "string" ? rawCard.note.trim() : "";
+
+  if (!word) {
+    return { error: `Card ${index + 1}: missing a word.` };
+  }
+
+  if (!context) {
+    return { error: `Card ${index + 1}: missing context.` };
+  }
+
+  if (!meaning) {
+    return { error: `Card ${index + 1}: missing a personal meaning.` };
+  }
+
+  if (
+    word.length > 100 ||
+    context.length > 2000 ||
+    meaning.length > 1000 ||
+    note.length > 1000
+  ) {
+    return { error: `Card ${index + 1}: one or more fields are too long.` };
+  }
+
+  if (
+    typeof rawCard.createdAt !== "string" ||
+    typeof rawCard.dueAt !== "string"
+  ) {
+    return { error: `Card ${index + 1}: missing a saved or due date.` };
+  }
+
+  const createdAt = new Date(rawCard.createdAt);
+  const dueAt = new Date(rawCard.dueAt);
+  if (Number.isNaN(createdAt.getTime()) || Number.isNaN(dueAt.getTime())) {
+    return { error: `Card ${index + 1}: invalid saved or due date.` };
+  }
+
+  const streakValue = Number(rawCard.streak);
+  const reviewCountValue = Number(rawCard.reviewCount);
+  const streak = Number.isFinite(streakValue)
+    ? Math.max(0, Math.floor(streakValue))
+    : 0;
+  const reviewCount = Number.isFinite(reviewCountValue)
+    ? Math.max(0, Math.floor(reviewCountValue))
+    : 0;
+
+  return {
+    card: {
+      id:
+        typeof rawCard.id === "string" && rawCard.id.trim()
+          ? rawCard.id.trim()
+          : createCardId(),
+      word,
+      normalizedWord: normalizedWord(word),
+      context,
+      meaning,
+      note,
+      createdAt: createdAt.toISOString(),
+      dueAt: dueAt.toISOString(),
+      streak,
+      reviewCount
+    }
+  };
+}
+
+function setImportDialogState({
+  fileName,
+  readyCount,
+  duplicateCount,
+  invalidMessages,
+  message
+}) {
+  importFileName.textContent = fileName;
+  importReadyCount.textContent = String(readyCount);
+  importDuplicateCount.textContent = String(duplicateCount);
+  importInvalidCount.textContent = String(invalidMessages.length);
+  importMessage.textContent = message;
+  confirmImportButton.disabled = readyCount === 0;
+  importIssues.replaceChildren();
+
+  invalidMessages.slice(0, 8).forEach((invalidMessage) => {
+    const item = document.createElement("li");
+    item.textContent = invalidMessage;
+    importIssues.append(item);
+  });
+
+  if (invalidMessages.length > 8) {
+    const item = document.createElement("li");
+    item.textContent = `And ${invalidMessages.length - 8} more skipped cards.`;
+    importIssues.append(item);
+  }
+
+  importDetails.hidden = invalidMessages.length === 0;
+  if (!importDialog.open) {
+    importDialog.showModal();
+  }
+}
+
+function showImportError(fileName, message) {
+  pendingImport = {
+    cards: [],
+    duplicateCount: 0,
+    invalidMessages: []
+  };
+  setImportDialogState({
+    fileName,
+    readyCount: 0,
+    duplicateCount: 0,
+    invalidMessages: [],
+    message
+  });
+  importMessage.dataset.tone = "error";
+}
+
+function previewImport(data, fileName) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    showImportError(fileName, "This file does not contain a ContextVocab backup.");
+    return;
+  }
+
+  if (data.app !== APP_NAME || data.version !== SCHEMA_VERSION) {
+    showImportError(
+      fileName,
+      "This backup uses an unsupported app or file version."
+    );
+    return;
+  }
+
+  if (!Array.isArray(data.cards)) {
+    showImportError(fileName, "The backup does not contain a cards list.");
+    return;
+  }
+
+  if (data.cards.length > 5000) {
+    showImportError(fileName, "This file contains too many cards to import safely.");
+    return;
+  }
+
+  const existingKeys = new Set(cards.map(cardIdentity));
+  const importedKeys = new Set();
+  const acceptedCards = [];
+  const invalidMessages = [];
+  let duplicateCount = 0;
+
+  data.cards.forEach((rawCard, index) => {
+    const result = sanitizeImportedCard(rawCard, index);
+    if (result.error) {
+      invalidMessages.push(result.error);
+      return;
+    }
+
+    const identity = cardIdentity(result.card);
+    if (existingKeys.has(identity) || importedKeys.has(identity)) {
+      duplicateCount += 1;
+      return;
+    }
+
+    importedKeys.add(identity);
+    acceptedCards.push(result.card);
+  });
+
+  pendingImport = {
+    cards: acceptedCards,
+    duplicateCount,
+    invalidMessages
+  };
+
+  const message =
+    acceptedCards.length > 0
+      ? `${acceptedCards.length} new ${
+          acceptedCards.length === 1 ? "card is" : "cards are"
+        } ready. Existing cards will stay unchanged.`
+      : "There are no new cards to import. Duplicate and invalid cards were skipped.";
+
+  setImportDialogState({
+    fileName,
+    readyCount: acceptedCards.length,
+    duplicateCount,
+    invalidMessages,
+    message
+  });
+  importMessage.dataset.tone =
+    acceptedCards.length > 0 ? "success" : "neutral";
+}
+
+async function handleImportFile(event) {
+  const file = event.target.files?.[0];
+  event.target.value = "";
+  if (!file) {
+    return;
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    showImportError(file.name, "This file is larger than the 5 MB import limit.");
+    return;
+  }
+
+  try {
+    const text = await file.text();
+    let data;
+
+    try {
+      data = JSON.parse(text);
+    } catch (error) {
+      showImportError(file.name, "This file is not valid JSON.");
+      return;
+    }
+
+    previewImport(data, file.name);
+  } catch (error) {
+    console.error("Could not read the ContextVocab backup.", error);
+    showImportError(file.name, "This file could not be read.");
+  }
+}
+
+function closeImportDialog() {
+  pendingImport = {
+    cards: [],
+    duplicateCount: 0,
+    invalidMessages: []
+  };
+  importDialog.close();
+}
+
+function confirmImport() {
+  if (pendingImport.cards.length === 0) {
+    return;
+  }
+
+  const existingKeys = new Set(cards.map(cardIdentity));
+  const existingIds = new Set(cards.map((card) => card.id));
+  const usedIds = new Set(existingIds);
+  const acceptedCards = [];
+  let skippedDuplicates = 0;
+
+  pendingImport.cards.forEach((importedCard) => {
+    const identity = cardIdentity(importedCard);
+    if (existingKeys.has(identity)) {
+      skippedDuplicates += 1;
+      return;
+    }
+
+    const card = { ...importedCard };
+    if (!card.id || usedIds.has(card.id)) {
+      card.id = createCardId();
+    }
+
+    usedIds.add(card.id);
+    existingKeys.add(identity);
+    acceptedCards.push(card);
+  });
+
+  if (acceptedCards.length === 0) {
+    closeImportDialog();
+    showToast("No new cards needed to be imported.");
+    return;
+  }
+
+  const nextCards = [...acceptedCards, ...cards];
+  if (!persistCards(nextCards)) {
+    return;
+  }
+
+  const skippedTotal =
+    pendingImport.duplicateCount + skippedDuplicates + pendingImport.invalidMessages.length;
+  cards = nextCards;
+  renderNotebook();
+  closeImportDialog();
+  showToast(
+    `${acceptedCards.length} ${
+      acceptedCards.length === 1 ? "card" : "cards"
+    } imported${skippedTotal ? ` · ${skippedTotal} skipped` : ""}.`
+  );
+}
+
+function exportNotebook() {
+  if (cards.length === 0) {
+    showToast("There are no saved words to export yet.");
+    return;
+  }
+
+  const exportedAt = new Date();
+  const backup = {
+    app: APP_NAME,
+    version: SCHEMA_VERSION,
+    exportedAt: exportedAt.toISOString(),
+    cards
+  };
+  const blob = new Blob([JSON.stringify(backup, null, 2)], {
+    type: "application/json"
+  });
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  const datePart = [
+    exportedAt.getFullYear(),
+    String(exportedAt.getMonth() + 1).padStart(2, "0"),
+    String(exportedAt.getDate()).padStart(2, "0")
+  ].join("-");
+
+  anchor.href = objectUrl;
+  anchor.download = `contextvocab-${datePart}.json`;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+  showToast(
+    `Exported ${cards.length} saved ${cards.length === 1 ? "word" : "words"}.`
+  );
+}
+
+function formatAddedDate(isoDate) {
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) {
+    return "Added recently";
+  }
+
+  const elapsedMinutes = Math.floor((Date.now() - date.getTime()) / 60000);
+  if (elapsedMinutes < 1) {
+    return "Added just now";
+  }
+
+  if (elapsedMinutes < 60) {
+    return `Added ${elapsedMinutes} min ago`;
+  }
+
+  return `Added ${new Intl.DateTimeFormat("en", {
+    month: "short",
+    day: "numeric"
+  }).format(date)}`;
+}
+
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function appendHighlightedContext(container, context, word) {
+  const pattern = new RegExp(`\\b(${escapeRegExp(word)})\\b`, "gi");
+  const parts = context.split(pattern);
+
+  parts.forEach((part) => {
+    if (normalizedWord(part) === normalizedWord(word)) {
+      const mark = document.createElement("mark");
+      mark.textContent = part;
+      container.append(mark);
+      return;
+    }
+
+    container.append(document.createTextNode(part));
+  });
+}
+
+function createCardElement(card) {
+  const article = document.createElement("article");
+  article.className = "word-card";
+  article.dataset.cardId = card.id;
+
+  const topLine = document.createElement("div");
+  topLine.className = "word-card-topline";
+
+  const dueDate = new Date(card.dueAt);
+  const isDue = !Number.isNaN(dueDate.getTime()) && dueDate.getTime() <= Date.now();
+  const status = document.createElement("span");
+  status.className = `word-status${isDue ? " due" : ""}`;
+  status.textContent = isDue ? "Due today" : "Scheduled";
+
+  const date = document.createElement("span");
+  date.className = "word-date";
+  date.textContent = formatAddedDate(card.createdAt);
+  topLine.append(status, date);
+
+  const word = document.createElement("h3");
+  word.textContent = card.word;
+
+  const context = document.createElement("p");
+  context.className = "context-quote";
+  appendHighlightedContext(context, card.context, card.word);
+
+  const meaningRow = document.createElement("div");
+  meaningRow.className = "meaning-row";
+  const meaningLabel = document.createElement("span");
+  meaningLabel.textContent = "My meaning";
+  const meaning = document.createElement("p");
+  meaning.textContent = card.meaning;
+  meaningRow.append(meaningLabel, meaning);
+
+  article.append(topLine, word, context, meaningRow);
+
+  if (card.note) {
+    const noteRow = document.createElement("div");
+    noteRow.className = "meaning-row note-row";
+    const noteLabel = document.createElement("span");
+    noteLabel.textContent = "Note";
+    const note = document.createElement("p");
+    note.textContent = card.note;
+    noteRow.append(noteLabel, note);
+    article.append(noteRow);
+  }
+
+  const actions = document.createElement("div");
+  actions.className = "word-card-actions";
+
+  const editButton = document.createElement("button");
+  editButton.type = "button";
+  editButton.dataset.cardAction = "edit";
+  editButton.textContent = "Edit";
+  editButton.setAttribute("aria-label", `Edit ${card.word}`);
+
+  const deleteButton = document.createElement("button");
+  deleteButton.type = "button";
+  deleteButton.className = "danger";
+  deleteButton.dataset.cardAction = "delete";
+  deleteButton.textContent = "Delete";
+  deleteButton.setAttribute("aria-label", `Delete ${card.word}`);
+
+  actions.append(editButton, deleteButton);
+  article.append(actions);
+
+  return article;
+}
+
+function createNotebookEmptyState(markText, headingText, copyText) {
+  const emptyState = document.createElement("div");
+  emptyState.className = "word-list-empty";
+
+  const mark = document.createElement("span");
+  mark.className = "empty-mark";
+  mark.setAttribute("aria-hidden", "true");
+  mark.textContent = markText;
+
+  const heading = document.createElement("strong");
+  heading.textContent = headingText;
+
+  const copy = document.createElement("p");
+  copy.textContent = copyText;
+
+  emptyState.append(mark, heading, copy);
+  return emptyState;
+}
+
+function renderNotebook() {
+  const sortedCards = [...cards].sort(
+    (first, second) =>
+      new Date(second.createdAt).getTime() - new Date(first.createdAt).getTime()
+  );
+  const query = wordSearch.value.trim().toLocaleLowerCase("en");
+  const visibleCards = query
+    ? sortedCards.filter((card) =>
+        [card.word, card.context, card.meaning, card.note].some((value) =>
+          String(value || "")
+            .toLocaleLowerCase("en")
+            .includes(query)
+        )
+      )
+    : sortedCards;
+
+  wordList.replaceChildren();
+
+  if (sortedCards.length === 0) {
+    wordList.append(
+      createNotebookEmptyState(
+        "Aa",
+        "Your first word starts here.",
+        "Click a word in the reading view, write what it means to you, and save it."
+      )
+    );
+  } else if (visibleCards.length === 0) {
+    wordList.append(
+      createNotebookEmptyState(
+        "0",
+        "No matching words.",
+        "Try another word, phrase, or meaning from your notebook."
+      )
+    );
+  } else {
+    visibleCards.forEach((card) => {
+      wordList.append(createCardElement(card));
+    });
+  }
+
+  const dueCards = cards.filter(
+    (card) => new Date(card.dueAt).getTime() <= Date.now()
+  );
+
+  notebookCount.textContent = String(cards.length);
+  notebookCount.setAttribute(
+    "aria-label",
+    `${cards.length} saved ${cards.length === 1 ? "word" : "words"}`
+  );
+  savedCount.textContent = String(cards.length);
+  dueCount.textContent = String(dueCards.length);
+}
+
+function showEditError(message, field) {
+  editFormError.textContent = message;
+  editFormError.hidden = false;
+  field?.focus();
+}
+
+function openEditDialog(card) {
+  activeEditCardId = card.id;
+  editContext.value = card.context;
+  editMeaning.value = card.meaning;
+  editNote.value = card.note || "";
+  editFormError.hidden = true;
+  editFormError.textContent = "";
+  editDialog.showModal();
+  window.setTimeout(() => editMeaning.focus(), 50);
+}
+
+function closeEditDialog() {
+  activeEditCardId = null;
+  editDialog.close();
+}
+
+function updateSavedCard(event) {
+  event.preventDefault();
+
+  const card = cards.find((item) => item.id === activeEditCardId);
+  if (!card) {
+    closeEditDialog();
+    showToast("That card could not be found.");
+    return;
+  }
+
+  const context = editContext.value.trim();
+  const meaning = editMeaning.value.trim();
+  const note = editNote.value.trim();
+
+  if (!context) {
+    showEditError("Keep at least one sentence of context.", editContext);
+    return;
+  }
+
+  if (!meaning) {
+    showEditError("Write what the word means before updating it.", editMeaning);
+    return;
+  }
+
+  const duplicate = cards.some(
+    (item) =>
+      item.id !== card.id &&
+      normalizedWord(item.word) === normalizedWord(card.word) &&
+      normalizedContext(item.context) === normalizedContext(context)
+  );
+
+  if (duplicate) {
+    showEditError(
+      "Another card already has this word and context.",
+      editMeaning
+    );
+    return;
+  }
+
+  const updatedCard = {
+    ...card,
+    context,
+    meaning,
+    note
+  };
+  const nextCards = cards.map((item) =>
+    item.id === card.id ? updatedCard : item
+  );
+
+  if (!persistCards(nextCards)) {
+    return;
+  }
+
+  cards = nextCards;
+  renderNotebook();
+  closeEditDialog();
+  showToast(`${card.word} was updated.`);
+}
+
+function deleteSavedCard(card) {
+  const shouldDelete = window.confirm(
+    `Delete "${card.word}" from your notebook? This cannot be undone.`
+  );
+  if (!shouldDelete) {
+    return;
+  }
+
+  const nextCards = cards.filter((item) => item.id !== card.id);
+  if (!persistCards(nextCards)) {
+    return;
+  }
+
+  cards = nextCards;
+  renderNotebook();
+  showToast(`${card.word} was deleted.`);
+}
+
+function scheduleNextReview(card, remembered, now = new Date()) {
+  const intervals = [1, 3, 7, 14];
+  const nextStreak = remembered
+    ? Math.min(Math.max(Number(card.streak) || 0, 0) + 1, intervals.length)
+    : 0;
+  const intervalDays = remembered ? intervals[nextStreak - 1] : 0;
+  const dueDate = new Date(now.getTime() + intervalDays * 24 * 60 * 60 * 1000);
+
+  return {
+    ...card,
+    streak: nextStreak,
+    reviewCount: (Number(card.reviewCount) || 0) + 1,
+    lastReviewedAt: now.toISOString(),
+    dueAt: remembered ? dueDate.toISOString() : now.toISOString()
+  };
+}
+
+function appendBlankedContext(context, word) {
+  const pattern = new RegExp(`\\b(${escapeRegExp(word)})\\b`, "gi");
+  const parts = context.split(pattern);
+  let insertedBlank = false;
+
+  parts.forEach((part) => {
+    if (normalizedWord(part) === normalizedWord(word)) {
+      const blank = document.createElement("span");
+      blank.className = "review-blank";
+      blank.textContent = "________";
+      blank.setAttribute("aria-label", "missing word");
+      reviewContext.append(blank);
+      insertedBlank = true;
+      return;
+    }
+
+    reviewContext.append(document.createTextNode(part));
+  });
+
+  return insertedBlank;
+}
+
+function updateReviewProgress() {
+  const remaining = reviewQueue.length + (currentReviewCard ? 1 : 0);
+  reviewProgress.textContent = `${remaining} ${
+    remaining === 1 ? "card" : "cards"
+  } left`;
+  const total = Math.max(reviewInitialCount, reviewStats.reviewed + remaining, 1);
+  const percentage = Math.min(100, (reviewStats.reviewed / total) * 100);
+  reviewProgressBar.style.width = `${percentage}%`;
+}
+
+function revealReviewAnswer() {
+  if (!currentReviewCard || reviewIsRevealed) {
+    return;
+  }
+
+  reviewIsRevealed = true;
+  reviewWord.textContent = currentReviewCard.word;
+  reviewMeaning.textContent = currentReviewCard.meaning;
+
+  if (currentReviewCard.note) {
+    reviewNote.textContent = currentReviewCard.note;
+    reviewNoteWrap.hidden = false;
+  } else {
+    reviewNote.textContent = "";
+    reviewNoteWrap.hidden = true;
+  }
+
+  revealAnswerButton.hidden = true;
+  reviewAnswer.hidden = false;
+  rememberedButton.focus();
+}
+
+function renderReviewCard(card) {
+  currentReviewCard = card;
+  reviewIsRevealed = false;
+  reviewSession.hidden = false;
+  reviewComplete.hidden = true;
+  reviewAnswer.hidden = true;
+  revealAnswerButton.hidden = false;
+  reviewWord.textContent = "";
+  reviewMeaning.textContent = "";
+  reviewNote.textContent = "";
+  reviewNoteWrap.hidden = true;
+  reviewContext.replaceChildren();
+  const insertedBlank = appendBlankedContext(card.context, card.word);
+  if (!insertedBlank) {
+    const blank = document.createElement("span");
+    blank.className = "review-blank";
+    blank.textContent = "________";
+    blank.setAttribute("aria-label", "missing word");
+    reviewContext.append(document.createTextNode(" "), blank);
+  }
+  updateReviewProgress();
+
+  const stage = reviewDialog.querySelector(".review-stage");
+  stage.scrollTop = 0;
+  window.setTimeout(() => revealAnswerButton.focus(), 40);
+}
+
+function finishReviewSession() {
+  currentReviewCard = null;
+  reviewQueue = [];
+  reviewSession.hidden = true;
+  reviewComplete.hidden = false;
+  reviewProgress.textContent = "Session complete";
+  reviewProgressBar.style.width = "100%";
+  rememberedCount.textContent = String(reviewStats.remembered);
+  forgotCount.textContent = String(reviewStats.forgot);
+  reviewedCount.textContent = String(reviewStats.reviewed);
+  completeReviewButton.focus();
+}
+
+function showNextReviewCard() {
+  currentReviewCard = null;
+
+  while (reviewQueue.length > 0) {
+    const nextId = reviewQueue.shift();
+    const card = cards.find((item) => item.id === nextId);
+    if (card) {
+      renderReviewCard(card);
+      return;
+    }
+  }
+
+  finishReviewSession();
+}
+
+function startReviewSession() {
+  const dueCards = cards
+    .filter((card) => new Date(card.dueAt).getTime() <= Date.now())
+    .sort(
+      (first, second) =>
+        new Date(first.dueAt).getTime() - new Date(second.dueAt).getTime()
+    );
+
+  if (cards.length === 0) {
+    showToast("Save a word before you start reviewing.");
+    return;
+  }
+
+  if (dueCards.length === 0) {
+    showToast("Nothing is due yet. Remembered cards return in a future interval.");
+    return;
+  }
+
+  reviewQueue = dueCards.map((card) => card.id);
+  reviewInitialCount = dueCards.length;
+  currentReviewCard = null;
+  reviewIsRevealed = false;
+  reviewStats = {
+    remembered: 0,
+    forgot: 0,
+    reviewed: 0
+  };
+  reviewSession.hidden = false;
+  reviewComplete.hidden = true;
+  reviewProgressBar.style.width = "0%";
+  reviewDialog.showModal();
+  showNextReviewCard();
+}
+
+function closeReviewSession() {
+  if (reviewDialog.open) {
+    reviewDialog.close();
+  }
+}
+
+function chooseReviewResult(remembered) {
+  if (!currentReviewCard || !reviewIsRevealed) {
+    return;
+  }
+
+  const reviewedCard = scheduleNextReview(currentReviewCard, remembered);
+  const nextCards = cards.map((card) =>
+    card.id === reviewedCard.id ? reviewedCard : card
+  );
+
+  if (!persistCards(nextCards)) {
+    return;
+  }
+
+  cards = nextCards;
+  reviewStats.reviewed += 1;
+  if (remembered) {
+    reviewStats.remembered += 1;
+  } else {
+    reviewStats.forgot += 1;
+    reviewQueue.push(reviewedCard.id);
+  }
+
+  renderNotebook();
+  showNextReviewCard();
+}
+
+function saveCurrentCard(event) {
+  event.preventDefault();
+
+  const word = selectedWord.textContent.trim();
+  const context = contextSentence.value.trim();
+  const meaning = wordMeaning.value.trim();
+  const note = wordNote.value.trim();
+
+  if (!word || wordCapture.hidden) {
+    showToast("Choose a word from the reading view first.");
+    return;
+  }
+
+  if (!context) {
+    showFormError("Add the sentence where you found this word.", contextSentence);
+    return;
+  }
+
+  if (!meaning) {
+    showFormError("Write what the word means before you save it.", wordMeaning);
+    return;
+  }
+
+  const duplicate = cards.some(
+    (card) =>
+      normalizedWord(card.word) === normalizedWord(word) &&
+      normalizedContext(card.context) === normalizedContext(context)
+  );
+
+  if (duplicate) {
+    showFormError(
+      "This word is already saved with the same context.",
+      wordMeaning
+    );
+    return;
+  }
+
+  const now = new Date();
+  const card = {
+    id: createCardId(),
+    word,
+    normalizedWord: normalizedWord(word),
+    context,
+    meaning,
+    note,
+    createdAt: now.toISOString(),
+    dueAt: now.toISOString(),
+    streak: 0,
+    reviewCount: 0
+  };
+
+  const nextCards = [card, ...cards];
+  if (!persistCards(nextCards)) {
+    return;
+  }
+
+  cards = nextCards;
+  renderNotebook();
+  closeCapture();
+  showToast(`${word} was saved to your notebook.`);
+}
+
+sourceText.addEventListener("input", updateCharacterCount);
+
+function startReading() {
+  const text = sourceText.value.trim();
+  if (!text) {
+    sourceText.focus();
+    showToast("Paste some English text before you start reading.");
+    return;
+  }
+
+  renderReadingText(text);
+  closeCapture();
+  readerPreview.removeAttribute("hidden");
+  readerPreview.classList.add("is-visible");
+  readerPreview.setAttribute("aria-hidden", "false");
+  readerPreview.querySelector("h3").textContent = "Find a word worth keeping.";
+  showToast("Reading view ready. Click any word to capture its context.");
+  readerPreview.scrollIntoView({ behavior: "smooth", block: "start" });
+
+  window.setTimeout(() => {
+    readerPreview.focus({ preventScroll: true });
+  }, 250);
+}
+
+startReadingButton.addEventListener("click", startReading);
+
+readingForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  startReading();
+});
+
+editTextButton.addEventListener("click", () => {
+  sourceText.focus();
+  sourceText.setSelectionRange(sourceText.value.length, sourceText.value.length);
+  window.scrollTo({
+    top: readingForm.getBoundingClientRect().top + window.scrollY - 24,
+    behavior: "smooth"
+  });
+});
+
+reviewButton.addEventListener("click", () => {
+  startReviewSession();
+});
+
+readerText.addEventListener("click", (event) => {
+  const word = event.target.closest(".word-token");
+  if (word) {
+    showWordCapture(word);
+  }
+});
+
+captureCloseButton.addEventListener("click", closeCapture);
+captureCancelButton.addEventListener("click", closeCapture);
+cardForm.addEventListener("submit", saveCurrentCard);
+editCardForm.addEventListener("submit", updateSavedCard);
+editDialogClose.addEventListener("click", closeEditDialog);
+editCancelButton.addEventListener("click", closeEditDialog);
+
+editDialog.addEventListener("click", (event) => {
+  if (event.target === editDialog) {
+    closeEditDialog();
+  }
+});
+
+editDialog.addEventListener("close", () => {
+  activeEditCardId = null;
+});
+
+revealAnswerButton.addEventListener("click", revealReviewAnswer);
+forgotButton.addEventListener("click", () => chooseReviewResult(false));
+rememberedButton.addEventListener("click", () => chooseReviewResult(true));
+reviewCloseButton.addEventListener("click", closeReviewSession);
+completeReviewButton.addEventListener("click", closeReviewSession);
+
+reviewDialog.addEventListener("click", (event) => {
+  if (event.target === reviewDialog) {
+    closeReviewSession();
+  }
+});
+
+reviewDialog.addEventListener("keydown", (event) => {
+  if (!reviewIsRevealed || !["1", "2"].includes(event.key)) {
+    return;
+  }
+
+  event.preventDefault();
+  chooseReviewResult(event.key === "2");
+});
+
+reviewDialog.addEventListener("close", () => {
+  reviewQueue = [];
+  currentReviewCard = null;
+  reviewIsRevealed = false;
+});
+
+exportButton.addEventListener("click", exportNotebook);
+importButton.addEventListener("click", () => importFileInput.click());
+importFileInput.addEventListener("change", handleImportFile);
+importDialogClose.addEventListener("click", closeImportDialog);
+importCancelButton.addEventListener("click", closeImportDialog);
+confirmImportButton.addEventListener("click", confirmImport);
+
+importDialog.addEventListener("click", (event) => {
+  if (event.target === importDialog) {
+    closeImportDialog();
+  }
+});
+
+importDialog.addEventListener("close", () => {
+  pendingImport = {
+    cards: [],
+    duplicateCount: 0,
+    invalidMessages: []
+  };
+});
+
+wordSearch.addEventListener("input", renderNotebook);
+
+wordList.addEventListener("click", (event) => {
+  const actionButton = event.target.closest("[data-card-action]");
+  if (!actionButton) {
+    return;
+  }
+
+  const cardElement = actionButton.closest("[data-card-id]");
+  const card = cards.find((item) => item.id === cardElement?.dataset.cardId);
+  if (!card) {
+    return;
+  }
+
+  if (actionButton.dataset.cardAction === "edit") {
+    openEditDialog(card);
+    return;
+  }
+
+  if (actionButton.dataset.cardAction === "delete") {
+    deleteSavedCard(card);
+  }
+});
+
+[contextSentence, wordMeaning, wordNote].forEach((field) => {
+  field.addEventListener("input", () => {
+    cardFormError.hidden = true;
+    cardFormError.textContent = "";
+  });
+});
+
+[editContext, editMeaning, editNote].forEach((field) => {
+  field.addEventListener("input", () => {
+    editFormError.hidden = true;
+    editFormError.textContent = "";
+  });
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !wordCapture.hidden) {
+    closeCapture();
+    startReadingButton.focus();
+  }
+});
+
+window.addEventListener("storage", (event) => {
+  if (event.key === STORAGE_KEY) {
+    cards = loadCards();
+    renderNotebook();
+  }
+});
+
+updateCharacterCount();
+renderNotebook();
+

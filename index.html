@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="ContextVocab turns English technical reading into context-first vocabulary review."
+    />
+    <title>ContextVocab — Read it. Keep it. Recall it.</title>
+    <link rel="stylesheet" href="styles.css?v=7" />
+  </head>
+  <body>
+    <div class="page-noise" aria-hidden="true"></div>
+
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="ContextVocab home">
+          <span class="brand-mark" aria-hidden="true">
+            <span>c</span>
+          </span>
+          <span>
+            <strong>ContextVocab</strong>
+            <small>Words live in context.</small>
+          </span>
+        </a>
+
+        <div class="topbar-meta">
+          <span class="prototype-pill">Version 1.0</span>
+          <span class="storage-note">
+            <span class="status-dot" aria-hidden="true"></span>
+            Local-first
+          </span>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section class="main-column" aria-labelledby="page-title">
+          <div class="hero-panel">
+            <div class="hero-copy">
+              <p class="eyebrow">A vocabulary notebook for technical readers</p>
+              <h1 id="page-title">
+                Read it.
+                <span>Keep it.</span>
+                Recall it.
+              </h1>
+              <p class="hero-description">
+                Save the words that slow you down, together with the sentence
+                that gives them meaning.
+              </p>
+            </div>
+
+            <div class="learning-loop" aria-label="Learning loop">
+              <div class="loop-step">
+                <span class="loop-number">01</span>
+                <span>Read</span>
+              </div>
+              <span class="loop-line" aria-hidden="true"></span>
+              <div class="loop-step">
+                <span class="loop-number">02</span>
+                <span>Save</span>
+              </div>
+              <span class="loop-line" aria-hidden="true"></span>
+              <div class="loop-step">
+                <span class="loop-number">03</span>
+                <span>Recall</span>
+              </div>
+            </div>
+          </div>
+
+          <article class="reading-card">
+            <div class="section-heading">
+              <div>
+                <p class="section-kicker">Your reading desk</p>
+                <h2>What are you reading?</h2>
+              </div>
+              <span class="step-badge">Step 1 of 3</span>
+            </div>
+
+            <form id="readingForm">
+              <label class="sr-only" for="sourceText">English text</label>
+              <div class="textarea-wrap">
+                <textarea
+                  id="sourceText"
+                  spellcheck="true"
+                  aria-describedby="paste-help"
+                >Static analysis tools can help you catch deprecated APIs before they become a problem. However, inline code and URLs should not confuse the sentence detector. Every payload is validated before it is forwarded to the worker queue.</textarea>
+                <div class="textarea-footer">
+                  <span id="paste-help">Paste a paragraph from a README or technical article.</span>
+                  <span id="characterCount">248 characters</span>
+                </div>
+              </div>
+
+              <div class="reader-actions">
+                <button
+                  class="primary-button"
+                  id="startReadingButton"
+                  type="button"
+                >
+                  Start reading
+                  <span aria-hidden="true">↗</span>
+                </button>
+                <p class="helper-copy">
+                  Then choose the words that slow you down.
+                </p>
+              </div>
+            </form>
+
+            <section
+              class="reader-preview"
+              id="readerPreview"
+              tabindex="-1"
+              aria-live="polite"
+              hidden
+            >
+              <div class="reader-preview-header">
+                <div>
+                  <p class="section-kicker">Reading view</p>
+                  <h3>Find a word worth keeping.</h3>
+                </div>
+                <button class="text-button" id="editTextButton" type="button">
+                  Edit text
+                </button>
+              </div>
+              <div class="reader-paper" id="readerText"></div>
+              <div class="next-milestone" id="selectionHint">
+                <span class="next-icon" aria-hidden="true">＋</span>
+                <div>
+                  <strong>Click any word to capture its context.</strong>
+                  <p>
+                    The sentence around it will be copied below. Add your own
+                    meaning, then keep the card in your notebook.
+                  </p>
+                </div>
+              </div>
+
+              <section
+                class="word-capture"
+                id="wordCapture"
+                tabindex="-1"
+                aria-live="polite"
+                hidden
+              >
+                <div class="word-capture-header">
+                  <div>
+                    <p class="capture-kicker">
+                      <span aria-hidden="true">✦</span>
+                      Word captured
+                    </p>
+                    <h3 id="selectedWord">Selected word</h3>
+                  </div>
+                  <button
+                    class="capture-close"
+                    id="captureCloseButton"
+                    type="button"
+                    aria-label="Close captured word"
+                  >
+                    ×
+                  </button>
+                </div>
+
+                <form id="cardForm" novalidate>
+                  <label class="capture-label" for="contextSentence">
+                    Original context
+                  </label>
+                  <textarea
+                    class="capture-context"
+                    id="contextSentence"
+                    rows="3"
+                    spellcheck="true"
+                  ></textarea>
+                  <p class="capture-help">
+                    Found automatically from your reading. Edit it if the
+                    sentence boundary is not quite right.
+                  </p>
+
+                  <div class="capture-field-grid">
+                    <div>
+                      <label class="capture-label" for="wordMeaning">
+                        My meaning <span class="required-mark">Required</span>
+                      </label>
+                      <textarea
+                        class="capture-context capture-meaning"
+                        id="wordMeaning"
+                        rows="2"
+                        maxlength="300"
+                        spellcheck="true"
+                        placeholder="Explain the word in your own words..."
+                      ></textarea>
+                    </div>
+                    <div>
+                      <label class="capture-label" for="wordNote">
+                        Note <span class="optional-mark">Optional</span>
+                      </label>
+                      <textarea
+                        class="capture-context capture-meaning"
+                        id="wordNote"
+                        rows="2"
+                        maxlength="300"
+                        spellcheck="true"
+                        placeholder="A memory hook, example, or question..."
+                      ></textarea>
+                    </div>
+                  </div>
+
+                  <p class="form-error" id="cardFormError" role="alert" hidden></p>
+
+                  <div class="capture-actions">
+                    <button
+                      class="secondary-button"
+                      id="captureCancelButton"
+                      type="button"
+                    >
+                      Cancel
+                    </button>
+                    <button class="save-word-button" type="submit">
+                      Save to notebook
+                      <span aria-hidden="true">＋</span>
+                    </button>
+                  </div>
+                </form>
+              </section>
+            </section>
+          </article>
+        </section>
+
+        <aside class="notebook-panel" aria-labelledby="notebook-title">
+          <div class="notebook-header">
+            <div>
+              <p class="section-kicker">Your notebook</p>
+              <h2 id="notebook-title">Words in progress</h2>
+            </div>
+            <span class="notebook-count" id="notebookCount" aria-label="0 saved words">0</span>
+          </div>
+
+          <div class="notebook-stats">
+            <div>
+              <strong id="savedCount">0</strong>
+              <span>Saved words</span>
+            </div>
+            <div>
+              <strong id="dueCount">0</strong>
+              <span>Due today</span>
+            </div>
+          </div>
+
+          <label class="notebook-search">
+            <span class="sr-only">Search saved words</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="10.8" cy="10.8" r="6.8"></circle>
+              <path d="m16 16 4 4"></path>
+            </svg>
+            <input
+              id="wordSearch"
+              type="search"
+              autocomplete="off"
+              placeholder="Search words or meanings"
+            />
+          </label>
+
+          <div class="data-tools" aria-label="Notebook data tools">
+            <button id="exportButton" type="button">
+              <span aria-hidden="true">↓</span>
+              Export JSON
+            </button>
+            <button id="importButton" type="button">
+              <span aria-hidden="true">↑</span>
+              Import JSON
+            </button>
+            <input
+              id="importFileInput"
+              type="file"
+              accept=".json,application/json"
+              hidden
+            />
+          </div>
+
+          <div class="sample-note">
+            <span>Saved words</span>
+            <span>Stored on this device</span>
+          </div>
+
+          <div class="word-list" id="wordList" aria-live="polite">
+            <div class="word-list-empty">
+              <span class="empty-mark" aria-hidden="true">Aa</span>
+              <strong>Your first word starts here.</strong>
+              <p>Click a word in the reading view, write what it means to you, and save it.</p>
+            </div>
+          </div>
+
+          <button class="review-button" id="reviewButton" type="button">
+            <span>
+              <small>Context-first recall</small>
+              Start review
+            </span>
+            <span class="review-arrow" aria-hidden="true">→</span>
+          </button>
+
+          <p class="notebook-hint">
+            Saved in this browser. Export a JSON backup before clearing site
+            data or changing devices.
+          </p>
+        </aside>
+      </main>
+
+      <footer class="page-footer">
+        <span>ContextVocab · English technical reading</span>
+        <span>Read widely. Review deliberately.</span>
+      </footer>
+    </div>
+
+    <dialog class="edit-dialog" id="editDialog" aria-labelledby="editDialogTitle">
+      <form id="editCardForm" novalidate>
+        <div class="edit-dialog-header">
+          <div>
+            <p class="section-kicker">Notebook card</p>
+            <h2 id="editDialogTitle">Edit this word</h2>
+          </div>
+          <button
+            class="capture-close"
+            id="editDialogClose"
+            type="button"
+            aria-label="Close editor"
+          >
+            ×
+          </button>
+        </div>
+
+        <div class="edit-dialog-body">
+          <label class="capture-label" for="editContext">Original context</label>
+          <textarea
+            class="capture-context edit-context"
+            id="editContext"
+            rows="3"
+            spellcheck="true"
+          ></textarea>
+
+          <label class="capture-label" for="editMeaning">
+            My meaning <span class="required-mark">Required</span>
+          </label>
+          <textarea
+            class="capture-context edit-context edit-meaning"
+            id="editMeaning"
+            rows="3"
+            maxlength="300"
+            spellcheck="true"
+          ></textarea>
+
+          <label class="capture-label" for="editNote">
+            Note <span class="optional-mark">Optional</span>
+          </label>
+          <textarea
+            class="capture-context edit-context edit-meaning"
+            id="editNote"
+            rows="2"
+            maxlength="300"
+            spellcheck="true"
+          ></textarea>
+
+          <p class="form-error" id="editFormError" role="alert" hidden></p>
+        </div>
+
+        <div class="edit-dialog-actions">
+          <button class="secondary-button" id="editCancelButton" type="button">
+            Cancel
+          </button>
+          <button class="save-word-button" type="submit">
+            Update card
+            <span aria-hidden="true">↻</span>
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog
+      class="review-dialog"
+      id="reviewDialog"
+      aria-labelledby="reviewHeadline"
+    >
+      <div class="review-shell">
+        <header class="review-header">
+          <div>
+            <p class="section-kicker">Context-first recall</p>
+            <h2 id="reviewHeadline">Review your words</h2>
+          </div>
+          <button
+            class="capture-close review-close"
+            id="reviewCloseButton"
+            type="button"
+            aria-label="End review session"
+          >
+            ×
+          </button>
+        </header>
+
+        <section class="review-session" id="reviewSession">
+          <div class="review-progress-row">
+            <span id="reviewProgress">1 card left</span>
+            <span>No peeking</span>
+          </div>
+          <div class="review-progress-track" aria-hidden="true">
+            <span id="reviewProgressBar"></span>
+          </div>
+
+          <div class="review-stage">
+            <p class="review-prompt">Complete the sentence</p>
+            <div class="review-context" id="reviewContext"></div>
+            <p class="review-instruction">
+              Say the missing word to yourself before you reveal it.
+            </p>
+
+            <button
+              class="reveal-button"
+              id="revealAnswerButton"
+              type="button"
+            >
+              <span>Reveal answer</span>
+              <kbd>Space</kbd>
+            </button>
+
+            <section
+              class="review-answer"
+              id="reviewAnswer"
+              aria-live="polite"
+              hidden
+            >
+              <div class="review-answer-heading">
+                <div>
+                  <p class="capture-kicker">
+                    <span aria-hidden="true">✦</span>
+                    The word was
+                  </p>
+                  <h3 id="reviewWord"></h3>
+                </div>
+                <span class="answer-check" aria-hidden="true">✓</span>
+              </div>
+
+              <div class="review-meaning">
+                <span>My meaning</span>
+                <p id="reviewMeaning"></p>
+              </div>
+              <div class="review-note" id="reviewNoteWrap" hidden>
+                <span>My note</span>
+                <p id="reviewNote"></p>
+              </div>
+
+              <p class="review-choice-copy">
+                How did that recall feel? Your answer schedules the next review.
+              </p>
+              <div class="review-choice-actions">
+                <button class="forgot-button" id="forgotButton" type="button">
+                  <span>Forgot</span>
+                  <small>Show it again this session</small>
+                </button>
+                <button
+                  class="remembered-button"
+                  id="rememberedButton"
+                  type="button"
+                >
+                  <span>Remembered</span>
+                  <small>Move to the next interval</small>
+                </button>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section class="review-complete" id="reviewComplete" hidden>
+          <span class="complete-mark" aria-hidden="true">✓</span>
+          <p class="section-kicker">Session complete</p>
+          <h2>You showed up for your words.</h2>
+          <p class="complete-copy">
+            Recall is the work. The schedule is now a little more personal.
+          </p>
+          <div class="review-summary">
+            <div>
+              <strong id="rememberedCount">0</strong>
+              <span>Remembered</span>
+            </div>
+            <div>
+              <strong id="forgotCount">0</strong>
+              <span>Forgot</span>
+            </div>
+            <div>
+              <strong id="reviewedCount">0</strong>
+              <span>Reviews</span>
+            </div>
+          </div>
+          <button class="complete-button" id="completeReviewButton" type="button">
+            Return to notebook
+            <span aria-hidden="true">→</span>
+          </button>
+        </section>
+      </div>
+    </dialog>
+
+    <dialog
+      class="import-dialog"
+      id="importDialog"
+      aria-labelledby="importDialogTitle"
+    >
+      <div class="import-shell">
+        <header class="edit-dialog-header">
+          <div>
+            <p class="section-kicker">Notebook data</p>
+            <h2 id="importDialogTitle">Import preview</h2>
+          </div>
+          <button
+            class="capture-close"
+            id="importDialogClose"
+            type="button"
+            aria-label="Close import preview"
+          >
+            ×
+          </button>
+        </header>
+
+        <p class="import-file-name" id="importFileName">Selected file</p>
+
+        <div class="import-summary">
+          <div>
+            <strong id="importReadyCount">0</strong>
+            <span>Ready</span>
+          </div>
+          <div>
+            <strong id="importDuplicateCount">0</strong>
+            <span>Duplicates</span>
+          </div>
+          <div>
+            <strong id="importInvalidCount">0</strong>
+            <span>Invalid</span>
+          </div>
+        </div>
+
+        <p class="import-message" id="importMessage"></p>
+
+        <details class="import-details" id="importDetails" hidden>
+          <summary>Review skipped cards</summary>
+          <ul id="importIssues"></ul>
+        </details>
+
+        <p class="import-safety">
+          Import merges with your current notebook. Existing cards are never
+          overwritten.
+        </p>
+
+        <div class="edit-dialog-actions">
+          <button
+            class="secondary-button"
+            id="importCancelButton"
+            type="button"
+          >
+            Cancel
+          </button>
+          <button
+            class="save-word-button"
+            id="confirmImportButton"
+            type="button"
+          >
+            Confirm import
+            <span aria-hidden="true">＋</span>
+          </button>
+        </div>
+      </div>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <noscript>
+      <p class="toast visible">
+        JavaScript is disabled. Enable it to use the reading view.
+      </p>
+    </noscript>
+    <script src="app.js?v=7"></script>
+  </body>
+</html>
+
