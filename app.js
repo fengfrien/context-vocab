@@ -4,6 +4,7 @@ const characterCount = document.querySelector("#characterCount");
 const readerPreview = document.querySelector("#readerPreview");
 const readerText = document.querySelector("#readerText");
 const startReadingButton = document.querySelector("#startReadingButton");
+const loadExampleButton = document.querySelector("#loadExampleButton");
 const editTextButton = document.querySelector("#editTextButton");
 const reviewButton = document.querySelector("#reviewButton");
 const wordCapture = document.querySelector("#wordCapture");
@@ -62,6 +63,18 @@ const importInvalidCount = document.querySelector("#importInvalidCount");
 const importMessage = document.querySelector("#importMessage");
 const importDetails = document.querySelector("#importDetails");
 const importIssues = document.querySelector("#importIssues");
+const aboutTrigger = document.querySelector("#aboutTrigger");
+const infoDialog = document.querySelector("#infoDialog");
+const infoDialogClose = document.querySelector("#infoDialogClose");
+const infoTabs = [...document.querySelectorAll("[data-info-tab]")];
+const infoPanels = [...document.querySelectorAll(".info-panel")];
+const infoStartTutorial = document.querySelector("#infoStartTutorial");
+const learningStatsTrigger = document.querySelector("#learningStatsTrigger");
+const nextReviewNote = document.querySelector("#nextReviewNote");
+const reviewButtonLabel = document.querySelector("#reviewButtonLabel");
+const tutorialNudge = document.querySelector("#tutorialNudge");
+const tutorialNudgeStart = document.querySelector("#tutorialNudgeStart");
+const tutorialNudgeDismiss = document.querySelector("#tutorialNudgeDismiss");
 const tutorialTrigger = document.querySelector("#tutorialTrigger");
 const tutorialLayer = document.querySelector("#tutorialLayer");
 const tutorialSpotlight = document.querySelector("#tutorialSpotlight");
@@ -74,12 +87,26 @@ const tutorialActionHint = document.querySelector("#tutorialActionHint");
 const tutorialSkip = document.querySelector("#tutorialSkip");
 const tutorialBack = document.querySelector("#tutorialBack");
 const tutorialNext = document.querySelector("#tutorialNext");
+const statSavedWords = document.querySelector("#statSavedWords");
+const statDueWords = document.querySelector("#statDueWords");
+const statReviews = document.querySelector("#statReviews");
+const statStudyDays = document.querySelector("#statStudyDays");
+const statRememberRate = document.querySelector("#statRememberRate");
+const statRememberBar = document.querySelector("#statRememberBar");
+const statRememberCopy = document.querySelector("#statRememberCopy");
+const statNextReview = document.querySelector("#statNextReview");
 const toast = document.querySelector("#toast");
 
 const STORAGE_KEY = "contextVocab.notebook.v1";
-const TUTORIAL_KEY = "contextVocab.tutorial.v2";
+const LEARNING_STORAGE_KEY = "contextVocab.learning.v1";
+const TUTORIAL_KEY = "contextVocab.tutorial.v3";
+const LEGACY_TUTORIAL_KEY = "contextVocab.tutorial.v2";
 const SCHEMA_VERSION = 1;
 const APP_NAME = "ContextVocab";
+const EXAMPLE_TEXT =
+  "Static analysis tools can help you catch deprecated APIs before they become a problem. " +
+  "However, inline code and URLs should not confuse the sentence detector. " +
+  "Every payload is validated before it is forwarded to the worker queue.";
 let toastTimer;
 
 function loadCards() {
@@ -109,7 +136,86 @@ function loadCards() {
   }
 }
 
+function localDayKey(value = new Date()) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0")
+  ].join("-");
+}
+
+function loadLearningStats() {
+  const cardReviewTotal = cards.reduce(
+    (total, card) => total + Math.max(0, Number(card.reviewCount) || 0),
+    0
+  );
+  const cardActiveDays = cards
+    .map((card) => localDayKey(card.lastReviewedAt))
+    .filter(Boolean);
+
+  try {
+    const stored = JSON.parse(localStorage.getItem(LEARNING_STORAGE_KEY) || "null");
+    if (stored?.version === 1) {
+      return {
+        version: 1,
+        reviewed: Math.max(Number(stored.reviewed) || 0, cardReviewTotal),
+        remembered: Math.max(0, Number(stored.remembered) || 0),
+        forgot: Math.max(0, Number(stored.forgot) || 0),
+        activeDays: [
+          ...new Set([
+            ...(Array.isArray(stored.activeDays) ? stored.activeDays : []),
+            ...cardActiveDays
+          ])
+        ]
+      };
+    }
+  } catch (error) {
+    console.error("Could not load learning stats.", error);
+  }
+
+  return {
+    version: 1,
+    reviewed: cardReviewTotal,
+    remembered: 0,
+    forgot: 0,
+    activeDays: [...new Set(cardActiveDays)]
+  };
+}
+
+function persistLearningStats(nextStats) {
+  try {
+    localStorage.setItem(LEARNING_STORAGE_KEY, JSON.stringify(nextStats));
+    return true;
+  } catch (error) {
+    console.error("Could not save learning stats.", error);
+    return false;
+  }
+}
+
+function recordLearningReview(remembered) {
+  const nextStats = {
+    ...learningStats,
+    reviewed: learningStats.reviewed + 1,
+    remembered:
+      learningStats.remembered + (remembered ? 1 : 0),
+    forgot: learningStats.forgot + (remembered ? 0 : 1),
+    activeDays: [
+      ...new Set([...learningStats.activeDays, localDayKey()])
+    ]
+  };
+
+  if (persistLearningStats(nextStats)) {
+    learningStats = nextStats;
+  }
+}
+
 let cards = loadCards();
+let learningStats = loadLearningStats();
 let activeEditCardId = null;
 let reviewQueue = [];
 let currentReviewCard = null;
@@ -139,8 +245,8 @@ const TUTORIAL_STEPS = [
   {
     title: "Start with a real text",
     body:
-      "Paste a paragraph from a README or technical article into the reading desk. The sample text is already available for practice.",
-    hint: "You can edit or replace the sample before continuing.",
+      "Paste a paragraph from a README or technical article into the reading desk, or use the built-in example for practice.",
+    hint: "Try Load example, or paste your own text before continuing.",
     target: () => sourceText
   },
   {
@@ -188,6 +294,19 @@ function updateCharacterCount() {
   characterCount.textContent = `${length.toLocaleString()} ${
     length === 1 ? "character" : "characters"
   }`;
+}
+
+function loadExampleText() {
+  sourceText.value = EXAMPLE_TEXT;
+  updateCharacterCount();
+  closeCapture();
+  readerPreview.hidden = true;
+  readerPreview.classList.remove("is-visible");
+  readerPreview.setAttribute("aria-hidden", "true");
+  sourceText.focus();
+  sourceText.setSelectionRange(0, 0);
+  sourceText.scrollIntoView({ behavior: "smooth", block: "center" });
+  showToast("Example loaded. Select Start reading to make the words clickable.");
 }
 
 function extractSentence(text, wordStart, wordEnd) {
@@ -325,7 +444,11 @@ function showToast(message) {
 
 function readTutorialState() {
   try {
-    return JSON.parse(localStorage.getItem(TUTORIAL_KEY) || "null");
+    return JSON.parse(
+      localStorage.getItem(TUTORIAL_KEY) ||
+        localStorage.getItem(LEGACY_TUTORIAL_KEY) ||
+        "null"
+    );
   } catch (error) {
     return null;
   }
@@ -336,7 +459,7 @@ function saveTutorialState(status) {
     localStorage.setItem(
       TUTORIAL_KEY,
       JSON.stringify({
-        version: 2,
+        version: 3,
         status,
         updatedAt: new Date().toISOString()
       })
@@ -346,9 +469,17 @@ function saveTutorialState(status) {
   }
 }
 
-function shouldAutoStartTutorial() {
+function shouldOfferTutorial() {
   const state = readTutorialState();
   return !state || !["completed", "skipped"].includes(state.status);
+}
+
+function showTutorialNudge() {
+  tutorialNudge.hidden = !shouldOfferTutorial();
+}
+
+function hideTutorialNudge() {
+  tutorialNudge.hidden = true;
 }
 
 function isVisibleTarget(element) {
@@ -436,6 +567,7 @@ function startTutorial() {
   tutorialStepIndex = 0;
   tutorialIsOpen = true;
   tutorialLayer.hidden = false;
+  hideTutorialNudge();
   document.documentElement.classList.add("tutorial-open");
   renderTutorialStep();
 }
@@ -444,6 +576,7 @@ function finishTutorial(status = "completed", silent = false) {
   tutorialLayer.hidden = true;
   tutorialSpotlight.hidden = true;
   tutorialIsOpen = false;
+  hideTutorialNudge();
   document.documentElement.classList.remove("tutorial-open");
   saveTutorialState(status);
 
@@ -474,6 +607,125 @@ function handleTutorialAction(action) {
     tutorialStepIndex += 1;
     renderTutorialStep();
   }, 350);
+}
+
+function switchInfoTab(tabName, focusTab = false) {
+  const activeTab = infoTabs.find((tab) => tab.dataset.infoTab === tabName);
+  const activePanelId = activeTab?.getAttribute("aria-controls");
+
+  infoTabs.forEach((tab) => {
+    const isActive = tab.dataset.infoTab === tabName;
+    tab.classList.toggle("is-active", isActive);
+    tab.setAttribute("aria-selected", String(isActive));
+    tab.tabIndex = isActive ? 0 : -1;
+    if (isActive && focusTab) {
+      tab.focus();
+    }
+  });
+
+  infoPanels.forEach((panel) => {
+    const isActive = panel.id === activePanelId;
+    panel.hidden = !isActive;
+    panel.classList.toggle("is-active", isActive);
+  });
+}
+
+function openInfoDialog(tabName) {
+  renderLearningStats();
+  switchInfoTab(tabName);
+  if (!infoDialog.open) {
+    infoDialog.showModal();
+  }
+}
+
+function formatNextReviewLabel(dueAt) {
+  const dueDate = new Date(dueAt);
+  if (Number.isNaN(dueDate.getTime())) {
+    return "not scheduled";
+  }
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const dueDay = new Date(dueDate);
+  dueDay.setHours(0, 0, 0, 0);
+  const days = Math.round((dueDay.getTime() - today.getTime()) / 86400000);
+
+  if (days <= 0) {
+    return "due now";
+  }
+
+  if (days === 1) {
+    return "tomorrow";
+  }
+
+  return `in ${days} days`;
+}
+
+function renderLearningStats() {
+  const dueCards = cards.filter(
+    (card) => new Date(card.dueAt).getTime() <= Date.now()
+  );
+  const upcomingCards = cards
+    .filter((card) => new Date(card.dueAt).getTime() > Date.now())
+    .sort(
+      (first, second) =>
+        new Date(first.dueAt).getTime() - new Date(second.dueAt).getTime()
+    );
+  const trackedChoices = learningStats.remembered + learningStats.forgot;
+  const rememberRate =
+    trackedChoices > 0
+      ? Math.round((learningStats.remembered / trackedChoices) * 100)
+      : null;
+
+  statSavedWords.textContent = String(cards.length);
+  statDueWords.textContent = String(dueCards.length);
+  statReviews.textContent = String(learningStats.reviewed);
+  statStudyDays.textContent = String(learningStats.activeDays.length);
+  statRememberRate.textContent =
+    rememberRate === null ? "–" : `${rememberRate}%`;
+  statRememberBar.style.width = `${rememberRate ?? 0}%`;
+  statRememberCopy.textContent =
+    trackedChoices > 0
+      ? `${learningStats.remembered} remembered · ${learningStats.forgot} forgot`
+      : "Complete a Version 3.0 review to start measuring recall.";
+  statNextReview.textContent = dueCards.length
+    ? `Next review: ${dueCards.length} ${
+        dueCards.length === 1 ? "card is" : "cards are"
+      } due now`
+    : upcomingCards.length
+      ? `Next review: ${formatNextReviewLabel(upcomingCards[0].dueAt)}`
+      : "Next review: No scheduled cards";
+}
+
+function renderReviewOverview() {
+  const dueCards = cards.filter(
+    (card) => new Date(card.dueAt).getTime() <= Date.now()
+  );
+  const upcomingCards = cards
+    .filter((card) => new Date(card.dueAt).getTime() > Date.now())
+    .sort(
+      (first, second) =>
+        new Date(first.dueAt).getTime() - new Date(second.dueAt).getTime()
+    );
+
+  if (cards.length === 0) {
+    nextReviewNote.textContent = "Save a word to begin your review queue.";
+    reviewButtonLabel.textContent = "Start review";
+    return;
+  }
+
+  if (dueCards.length > 0) {
+    nextReviewNote.textContent = `${dueCards.length} ${
+      dueCards.length === 1 ? "card is" : "cards are"
+    } ready for recall.`;
+    reviewButtonLabel.textContent = "Start review";
+    return;
+  }
+
+  nextReviewNote.textContent = upcomingCards.length
+    ? `Next review: ${formatNextReviewLabel(upcomingCards[0].dueAt)}`
+    : "No review is currently scheduled.";
+  reviewButtonLabel.textContent = "Review ahead";
 }
 
 function persistCards(nextCards) {
@@ -788,6 +1040,7 @@ function confirmImport() {
   const skippedTotal =
     pendingImport.duplicateCount + skippedDuplicates + pendingImport.invalidMessages.length;
   cards = nextCards;
+  learningStats = loadLearningStats();
   renderNotebook();
   closeImportDialog();
   showToast(
@@ -885,7 +1138,9 @@ function createCardElement(card) {
   const isDue = !Number.isNaN(dueDate.getTime()) && dueDate.getTime() <= Date.now();
   const status = document.createElement("span");
   status.className = `word-status${isDue ? " due" : ""}`;
-  status.textContent = isDue ? "Due today" : "Scheduled";
+  status.textContent = isDue
+    ? "Due now"
+    : `Next: ${formatNextReviewLabel(card.dueAt)}`;
 
   const date = document.createElement("span");
   date.className = "word-date";
@@ -1012,6 +1267,8 @@ function renderNotebook() {
   );
   savedCount.textContent = String(cards.length);
   dueCount.textContent = String(dueCards.length);
+  renderLearningStats();
+  renderReviewOverview();
 }
 
 function showEditError(message, field) {
@@ -1259,13 +1516,20 @@ function startReviewSession() {
     return;
   }
 
+  const reviewCards =
+    dueCards.length > 0
+      ? dueCards
+      : [...cards].sort(
+          (first, second) =>
+            new Date(first.dueAt).getTime() - new Date(second.dueAt).getTime()
+        );
+
   if (dueCards.length === 0) {
-    showToast("Nothing is due yet. Remembered cards return in a future interval.");
-    return;
+    showToast("Reviewing ahead. Your answers will update the schedule.");
   }
 
-  reviewQueue = dueCards.map((card) => card.id);
-  reviewInitialCount = dueCards.length;
+  reviewQueue = reviewCards.map((card) => card.id);
+  reviewInitialCount = reviewCards.length;
   currentReviewCard = null;
   reviewIsRevealed = false;
   reviewStats = {
@@ -1309,6 +1573,7 @@ function chooseReviewResult(remembered) {
     reviewQueue.push(reviewedCard.id);
   }
 
+  recordLearningReview(remembered);
   renderNotebook();
   showNextReviewCard();
 }
@@ -1377,6 +1642,7 @@ function saveCurrentCard(event) {
 }
 
 sourceText.addEventListener("input", updateCharacterCount);
+loadExampleButton.addEventListener("click", loadExampleText);
 
 function startReading() {
   const text = sourceText.value.trim();
@@ -1493,7 +1759,44 @@ importDialog.addEventListener("close", () => {
   };
 });
 
+aboutTrigger.addEventListener("click", () => openInfoDialog("how-to"));
+learningStatsTrigger.addEventListener("click", () => openInfoDialog("stats"));
+infoDialogClose.addEventListener("click", () => infoDialog.close());
+infoStartTutorial.addEventListener("click", () => {
+  infoDialog.close();
+  window.setTimeout(startTutorial, 80);
+});
+
+infoTabs.forEach((tab) => {
+  tab.addEventListener("click", () => {
+    switchInfoTab(tab.dataset.infoTab);
+  });
+  tab.addEventListener("keydown", (event) => {
+    if (!["ArrowLeft", "ArrowRight"].includes(event.key)) {
+      return;
+    }
+
+    event.preventDefault();
+    const direction = event.key === "ArrowRight" ? 1 : -1;
+    const currentIndex = infoTabs.indexOf(tab);
+    const nextIndex = (currentIndex + direction + infoTabs.length) % infoTabs.length;
+    switchInfoTab(infoTabs[nextIndex].dataset.infoTab, true);
+  });
+});
+
+infoDialog.addEventListener("click", (event) => {
+  if (event.target === infoDialog) {
+    infoDialog.close();
+  }
+});
+
+infoDialog.addEventListener("close", () => {
+  switchInfoTab("how-to");
+});
+
 tutorialTrigger.addEventListener("click", startTutorial);
+tutorialNudgeStart.addEventListener("click", startTutorial);
+tutorialNudgeDismiss.addEventListener("click", hideTutorialNudge);
 tutorialSkip.addEventListener("click", () => finishTutorial("skipped"));
 tutorialBack.addEventListener("click", () => {
   if (tutorialStepIndex > 0) {
@@ -1564,16 +1867,14 @@ document.addEventListener("keydown", (event) => {
 });
 
 window.addEventListener("storage", (event) => {
-  if (event.key === STORAGE_KEY) {
+  if (event.key === STORAGE_KEY || event.key === LEARNING_STORAGE_KEY) {
     cards = loadCards();
+    learningStats = loadLearningStats();
     renderNotebook();
   }
 });
 
 updateCharacterCount();
 renderNotebook();
-
-if (shouldAutoStartTutorial()) {
-  window.setTimeout(startTutorial, 650);
-}
+showTutorialNudge();
 

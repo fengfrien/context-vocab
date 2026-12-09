@@ -130,6 +130,22 @@ Not included in this milestone:
 - Personalized language or difficulty selection
 - Multi-page instructional documentation inside the app
 
+## Milestone 8: Version 3 guidance and learning visibility
+
+- Add an About dialog with How to use, Design decisions, and Learning stats panels.
+- Start with an empty reading textarea and provide an explicit Load example action.
+- Offer the tutorial through a first-visit prompt and manual Tutorial trigger.
+- Track cumulative reviewed, remembered, forgotten, and study-day data separately.
+- Show next-review timing and allow Review ahead when no card is due.
+- Preserve the existing notebook key and migrate tutorial completion from Version 2.
+- Add testing, reflection, and AI-use documentation for submission.
+
+Not included in this milestone:
+
+- Cloud-synced learning analytics
+- Personalized difficulty or proficiency scoring
+- Native mobile applications
+
 ## Card model
 
 ```js

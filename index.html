@@ -9,7 +9,7 @@
     />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <title>ContextVocab — Read it. Keep it. Recall it.</title>
-    <link rel="stylesheet" href="styles.css?v=8" />
+    <link rel="stylesheet" href="styles.css?v=9" />
   </head>
   <body>
     <div class="page-noise" aria-hidden="true"></div>
@@ -29,6 +29,15 @@
         <div class="topbar-meta">
           <button
             class="tutorial-trigger"
+            id="aboutTrigger"
+            type="button"
+            aria-label="Open About ContextVocab"
+          >
+            <span aria-hidden="true">i</span>
+            About
+          </button>
+          <button
+            class="tutorial-trigger"
             id="tutorialTrigger"
             type="button"
             aria-label="Open beginner tutorial"
@@ -36,7 +45,7 @@
             <span aria-hidden="true">?</span>
             Tutorial
           </button>
-          <span class="prototype-pill">Version 2.0</span>
+          <span class="prototype-pill">Version 3.0</span>
           <span class="storage-note">
             <span class="status-dot" aria-hidden="true"></span>
             Local-first
@@ -87,6 +96,18 @@
               <span class="step-badge">Step 1 of 3</span>
             </div>
 
+            <aside class="tutorial-nudge" id="tutorialNudge" hidden>
+              <span class="nudge-mark" aria-hidden="true">?</span>
+              <div>
+                <strong>New to ContextVocab?</strong>
+                <p>Follow a seven-step tour of the complete learning loop.</p>
+              </div>
+              <div class="nudge-actions">
+                <button id="tutorialNudgeStart" type="button">Start tour</button>
+                <button id="tutorialNudgeDismiss" type="button">Not now</button>
+              </div>
+            </aside>
+
             <form id="readingForm">
               <label class="sr-only" for="sourceText">English text</label>
               <div class="textarea-wrap">
@@ -94,10 +115,11 @@
                   id="sourceText"
                   spellcheck="true"
                   aria-describedby="paste-help"
-                >Static analysis tools can help you catch deprecated APIs before they become a problem. However, inline code and URLs should not confuse the sentence detector. Every payload is validated before it is forwarded to the worker queue.</textarea>
+                  placeholder="Paste a paragraph from a README or technical article..."
+                ></textarea>
                 <div class="textarea-footer">
                   <span id="paste-help">Paste a paragraph from a README or technical article.</span>
-                  <span id="characterCount">248 characters</span>
+                  <span id="characterCount">0 characters</span>
                 </div>
               </div>
 
@@ -109,6 +131,13 @@
                 >
                   Start reading
                   <span aria-hidden="true">↗</span>
+                </button>
+                <button
+                  class="load-example-button"
+                  id="loadExampleButton"
+                  type="button"
+                >
+                  Load example
                 </button>
                 <p class="helper-copy">
                   Then choose the words that slow you down.
@@ -258,6 +287,11 @@
             </div>
           </div>
 
+          <button class="stats-link" id="learningStatsTrigger" type="button">
+            <span>Learning stats</span>
+            <span aria-hidden="true">↗</span>
+          </button>
+
           <label class="notebook-search">
             <span class="sr-only">Search saved words</span>
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -302,10 +336,11 @@
             </div>
           </div>
 
+          <p class="next-review-note" id="nextReviewNote"></p>
           <button class="review-button" id="reviewButton" type="button">
             <span>
               <small>Context-first recall</small>
-              Start review
+              <span class="review-main-label" id="reviewButtonLabel">Start review</span>
             </span>
             <span class="review-arrow" aria-hidden="true">→</span>
           </button>
@@ -578,6 +613,203 @@
       </div>
     </dialog>
 
+    <dialog
+      class="info-dialog"
+      id="infoDialog"
+      aria-labelledby="infoDialogTitle"
+    >
+      <div class="info-shell">
+        <header class="info-header">
+          <div>
+            <p class="section-kicker">ContextVocab 3.0</p>
+            <h2 id="infoDialogTitle">About and help</h2>
+          </div>
+          <button
+            class="capture-close"
+            id="infoDialogClose"
+            type="button"
+            aria-label="Close information panel"
+          >
+            ×
+          </button>
+        </header>
+
+        <div class="info-tabs" role="tablist" aria-label="Information sections">
+          <button
+            class="info-tab is-active"
+            id="howToTab"
+            type="button"
+            role="tab"
+            aria-selected="true"
+            aria-controls="howToPanel"
+            data-info-tab="how-to"
+          >
+            How to use
+          </button>
+          <button
+            class="info-tab"
+            id="designTab"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            aria-controls="designPanel"
+            data-info-tab="design"
+          >
+            Design decisions
+          </button>
+          <button
+            class="info-tab"
+            id="statsTab"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            aria-controls="statsPanel"
+            data-info-tab="stats"
+          >
+            Learning stats
+          </button>
+        </div>
+
+        <section
+          class="info-panel is-active"
+          id="howToPanel"
+          role="tabpanel"
+          aria-labelledby="howToTab"
+        >
+          <p class="info-intro">
+            ContextVocab turns technical reading into a repeatable learning loop.
+            Follow these five steps.
+          </p>
+          <div class="how-to-list">
+            <div>
+              <span>01</span>
+              <p><strong>Paste a real paragraph</strong> or load the built-in example.</p>
+            </div>
+            <div>
+              <span>02</span>
+              <p><strong>Start reading</strong> to make each word selectable.</p>
+            </div>
+            <div>
+              <span>03</span>
+              <p><strong>Click a word</strong> and keep the sentence around it.</p>
+            </div>
+            <div>
+              <span>04</span>
+              <p><strong>Write your own meaning</strong>, add a note if useful, and save.</p>
+            </div>
+            <div>
+              <span>05</span>
+              <p><strong>Review the blanked context</strong> before revealing the answer.</p>
+            </div>
+          </div>
+          <div class="info-primary-actions">
+            <button class="info-start-tour" id="infoStartTutorial" type="button">
+              Start beginner tour
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+          <p class="info-note">
+            Your words stay in this browser. Use Export JSON before clearing site
+            data or moving to another device.
+          </p>
+        </section>
+
+        <section
+          class="info-panel"
+          id="designPanel"
+          role="tabpanel"
+          aria-labelledby="designTab"
+          hidden
+        >
+          <p class="info-intro">
+            The interaction follows four learning and engineering decisions.
+          </p>
+          <div class="design-decisions">
+            <article>
+              <h3>Context before definition</h3>
+              <p>
+                Every card keeps the original sentence. The word is remembered
+                as it appeared in real technical reading rather than as an
+                isolated dictionary entry.
+              </p>
+            </article>
+            <article>
+              <h3>Personal meaning first</h3>
+              <p>
+                The meaning field is required because explaining a word in your
+                own words is part of learning it. An automatic dictionary is
+                intentionally not used.
+              </p>
+            </article>
+            <article>
+              <h3>Recall before reveal</h3>
+              <p>
+                Review hides the target word in its context. The answer stays
+                hidden until you reveal it, preserving retrieval practice.
+              </p>
+            </article>
+            <article>
+              <h3>Local-first and transparent</h3>
+              <p>
+                There is no account, server, tracking, or cloud sync. JSON export
+                gives you an explicit backup and keeps data ownership visible.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <section
+          class="info-panel"
+          id="statsPanel"
+          role="tabpanel"
+          aria-labelledby="statsTab"
+          hidden
+        >
+          <p class="info-intro">
+            Your learning history is stored locally and updates whenever you
+            review a card.
+          </p>
+          <div class="learning-stats-grid">
+            <div>
+              <strong id="statSavedWords">0</strong>
+              <span>Saved words</span>
+            </div>
+            <div>
+              <strong id="statDueWords">0</strong>
+              <span>Due now</span>
+            </div>
+            <div>
+              <strong id="statReviews">0</strong>
+              <span>Reviews</span>
+            </div>
+            <div>
+              <strong id="statStudyDays">0</strong>
+              <span>Study days</span>
+            </div>
+          </div>
+          <div class="remember-rate">
+            <div>
+              <span>Remembered rate</span>
+              <strong id="statRememberRate">-</strong>
+            </div>
+            <div class="remember-track" aria-hidden="true">
+              <span id="statRememberBar"></span>
+            </div>
+            <p id="statRememberCopy">
+              Complete a review to start measuring recall.
+            </p>
+          </div>
+          <p class="stat-next-review" id="statNextReview">
+            Next review: No scheduled cards
+          </p>
+          <p class="stats-tracking-note">
+            Remembered/forgot totals are tracked from Version 3.0 onward.
+            Existing card review counts are included in the total.
+          </p>
+        </section>
+      </div>
+    </dialog>
+
     <section
       class="tutorial-layer"
       id="tutorialLayer"
@@ -637,7 +869,7 @@
         JavaScript is disabled. Enable it to use the reading view.
       </p>
     </noscript>
-    <script src="app.js?v=8"></script>
+    <script src="app.js?v=9"></script>
   </body>
 </html>
 
