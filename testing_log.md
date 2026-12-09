@@ -5,6 +5,7 @@
 - Test date: 2026-12-09
 - Environment: macOS, Google Chrome, local server at `http://localhost:8000`
 - Production target: `https://fengfrien.github.io/context-vocab/`
+- Deployment commit: `c97dbb7`
 - Test method: syntax checks, HTML structure checks, and Playwright browser flows
 
 ## Automated checks
@@ -31,6 +32,8 @@
 | V3-18 | Reload after Remembered | Button changes to Review ahead | Next review: tomorrow | Pass |
 | V3-19 | Open Review ahead | Review dialog starts without a due card | Review dialog visible | Pass |
 | V3-20 | Test 390×844 viewport | No horizontal overflow; About and Tutorial remain available | No overflow; both controls visible | Pass |
+| V3-21 | Run the complete Version 3 flow on the public URL | Local and production behavior match | Same flow passed with no runtime errors | Pass |
+| V3-22 | Open the three submission Markdown files | Public pages return HTTP 200 | All three files available | Pass |
 
 ## Earlier regression checks retained
 
@@ -56,6 +59,5 @@
 - Ask 2–3 first-time users to complete the tour without guidance.
 - Record where users hesitate or misunderstand an English instruction.
 - Test with five to ten words from a new technical README.
-- Confirm the production GitHub Pages deployment after Version 3 is published.
 - Revise the English copy based on observed user behavior, not assumptions.
 
