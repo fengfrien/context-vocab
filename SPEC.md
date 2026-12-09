@@ -115,6 +115,21 @@ Not included in this milestone:
 - Cloud backup
 - Cross-device automatic sync
 
+## Milestone 7: Beginner onboarding
+
+- Show a context-aware seven-step tour on the first visit in version 2.
+- Spotlight the relevant interface element and move the guide card away from it.
+- Advance automatically after starting reading, capturing a word, and saving a card.
+- Keep the tour non-modal so the user can operate the highlighted interface.
+- Store completed or skipped state locally and allow replay from the Tutorial button.
+- Support Back, Next, Finish, Skip, Escape, scrolling, and responsive card placement.
+
+Not included in this milestone:
+
+- Account-based onboarding
+- Personalized language or difficulty selection
+- Multi-page instructional documentation inside the app
+
 ## Card model
 
 ```js

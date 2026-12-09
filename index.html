@@ -9,7 +9,7 @@
     />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <title>ContextVocab — Read it. Keep it. Recall it.</title>
-    <link rel="stylesheet" href="styles.css?v=7" />
+    <link rel="stylesheet" href="styles.css?v=8" />
   </head>
   <body>
     <div class="page-noise" aria-hidden="true"></div>
@@ -27,7 +27,16 @@
         </a>
 
         <div class="topbar-meta">
-          <span class="prototype-pill">Version 1.0</span>
+          <button
+            class="tutorial-trigger"
+            id="tutorialTrigger"
+            type="button"
+            aria-label="Open beginner tutorial"
+          >
+            <span aria-hidden="true">?</span>
+            Tutorial
+          </button>
+          <span class="prototype-pill">Version 2.0</span>
           <span class="storage-note">
             <span class="status-dot" aria-hidden="true"></span>
             Local-first
@@ -214,7 +223,11 @@
                     >
                       Cancel
                     </button>
-                    <button class="save-word-button" type="submit">
+                    <button
+                      class="save-word-button"
+                      id="saveWordButton"
+                      type="submit"
+                    >
                       Save to notebook
                       <span aria-hidden="true">＋</span>
                     </button>
@@ -565,13 +578,66 @@
       </div>
     </dialog>
 
+    <section
+      class="tutorial-layer"
+      id="tutorialLayer"
+      aria-labelledby="tutorialTitle"
+      hidden
+    >
+      <div
+        class="tutorial-spotlight"
+        id="tutorialSpotlight"
+        aria-hidden="true"
+        hidden
+      ></div>
+      <div
+        class="tutorial-card"
+        id="tutorialCard"
+        role="dialog"
+        aria-modal="false"
+        tabindex="-1"
+      >
+        <div class="tutorial-topline">
+          <span class="tutorial-kicker">Beginner tour</span>
+          <span id="tutorialStepLabel">1 / 7</span>
+        </div>
+        <div class="tutorial-progress" aria-hidden="true">
+          <span id="tutorialProgressBar"></span>
+        </div>
+        <h2 id="tutorialTitle"></h2>
+        <p id="tutorialBody"></p>
+        <p class="tutorial-action-hint" id="tutorialActionHint"></p>
+        <div class="tutorial-controls">
+          <button class="tutorial-skip" id="tutorialSkip" type="button">
+            Skip tour
+          </button>
+          <div class="tutorial-navigation">
+            <button
+              class="tutorial-back"
+              id="tutorialBack"
+              type="button"
+            >
+              Back
+            </button>
+            <button
+              class="tutorial-next"
+              id="tutorialNext"
+              type="button"
+            >
+              Show me
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <noscript>
       <p class="toast visible">
         JavaScript is disabled. Enable it to use the reading view.
       </p>
     </noscript>
-    <script src="app.js?v=7"></script>
+    <script src="app.js?v=8"></script>
   </body>
 </html>
 

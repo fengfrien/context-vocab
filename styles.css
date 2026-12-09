@@ -138,6 +138,38 @@ a:focus-visible {
   background: rgba(255, 253, 247, 0.55);
 }
 
+.tutorial-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 33px;
+  padding: 0 10px 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 253, 247, 0.55);
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.tutorial-trigger:hover {
+  border-color: rgba(23, 53, 45, 0.34);
+  background: var(--paper-bright);
+}
+
+.tutorial-trigger span {
+  display: grid;
+  width: 21px;
+  height: 21px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper-bright);
+  font-family: var(--serif);
+  font-size: 13px;
+}
+
 .storage-note {
   display: inline-flex;
   align-items: center;
@@ -1801,6 +1833,212 @@ mark {
   font-weight: 750;
 }
 
+.tutorial-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+}
+
+.tutorial-spotlight {
+  position: fixed;
+  z-index: 1;
+  border: 3px solid var(--lime);
+  border-radius: 16px;
+  background: transparent;
+  box-shadow: 0 0 0 9999px rgba(12, 31, 25, 0.62);
+  pointer-events: none;
+  transition:
+    top 180ms ease,
+    left 180ms ease,
+    width 180ms ease,
+    height 180ms ease;
+}
+
+.tutorial-card {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  z-index: 2;
+  width: min(430px, calc(100vw - 28px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(215, 241, 113, 0.19), transparent 11rem),
+    var(--ink);
+  color: var(--paper-bright);
+  box-shadow: 0 24px 80px rgba(10, 27, 22, 0.38);
+  pointer-events: auto;
+  transform: translateX(-50%);
+  animation: tutorial-reveal-bottom 180ms ease both;
+}
+
+.tutorial-card[data-position="top"] {
+  top: 20px;
+  bottom: auto;
+  animation-name: tutorial-reveal-top;
+}
+
+.tutorial-card[data-position="center"] {
+  top: 50%;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  animation-name: tutorial-reveal-center;
+}
+
+.tutorial-card:focus {
+  outline: none;
+}
+
+.tutorial-topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 9px;
+  color: rgba(255, 253, 247, 0.62);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tutorial-kicker {
+  color: var(--lime);
+}
+
+.tutorial-progress {
+  height: 3px;
+  overflow: hidden;
+  margin-bottom: 15px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.tutorial-progress span {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--lime);
+  transition: width 200ms ease;
+}
+
+.tutorial-card h2 {
+  margin: 0 0 8px;
+  font-family: var(--serif);
+  font-size: 26px;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+}
+
+.tutorial-card > p {
+  margin: 0 0 11px;
+  color: rgba(255, 253, 247, 0.72);
+  font-size: 10.5px;
+  line-height: 1.55;
+}
+
+.tutorial-card .tutorial-action-hint {
+  padding: 9px 10px;
+  border: 1px solid rgba(215, 241, 113, 0.2);
+  border-radius: 9px;
+  background: rgba(215, 241, 113, 0.09);
+  color: rgba(255, 253, 247, 0.86);
+}
+
+.tutorial-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 15px;
+}
+
+.tutorial-navigation {
+  display: flex;
+  gap: 7px;
+}
+
+.tutorial-skip,
+.tutorial-back,
+.tutorial-next {
+  min-height: 37px;
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.tutorial-skip {
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.35);
+  background: transparent;
+  color: rgba(255, 253, 247, 0.62);
+}
+
+.tutorial-back {
+  padding: 0 11px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--paper-bright);
+}
+
+.tutorial-next {
+  min-width: 88px;
+  padding: 0 13px;
+  border: 1px solid var(--lime);
+  background: var(--lime);
+  color: var(--ink);
+}
+
+.tutorial-back:disabled,
+.tutorial-next:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+@keyframes tutorial-reveal-bottom {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@keyframes tutorial-reveal-top {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@keyframes tutorial-reveal-center {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 8px));
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
+}
+
 .toast {
   position: fixed;
   right: 24px;
@@ -1912,6 +2150,15 @@ mark {
     border-radius: 11px 4px 11px 4px;
     box-shadow: 3px 3px 0 var(--ink);
     font-size: 24px;
+  }
+
+  .tutorial-trigger {
+    padding-right: 7px;
+  }
+
+  .tutorial-trigger span {
+    width: 19px;
+    height: 19px;
   }
 
   .hero-panel {
@@ -2122,6 +2369,41 @@ mark {
 
   .review-complete h2 {
     font-size: 32px;
+  }
+
+  .tutorial-card {
+    bottom: 10px;
+    width: calc(100vw - 16px);
+    max-height: calc(100vh - 20px);
+    padding: 17px;
+    border-radius: 16px;
+  }
+
+  .tutorial-card[data-position="top"] {
+    top: 10px;
+  }
+
+  .tutorial-card h2 {
+    font-size: 23px;
+  }
+
+  .tutorial-controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .tutorial-skip {
+    align-self: flex-start;
+  }
+
+  .tutorial-navigation {
+    display: grid;
+    grid-template-columns: 1fr 1.35fr;
+  }
+
+  .tutorial-back,
+  .tutorial-next {
+    width: 100%;
   }
 
   .sample-note {

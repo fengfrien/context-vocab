@@ -14,6 +14,7 @@ const captureCancelButton = document.querySelector("#captureCancelButton");
 const cardForm = document.querySelector("#cardForm");
 const wordMeaning = document.querySelector("#wordMeaning");
 const wordNote = document.querySelector("#wordNote");
+const saveWordButton = document.querySelector("#saveWordButton");
 const cardFormError = document.querySelector("#cardFormError");
 const wordList = document.querySelector("#wordList");
 const notebookCount = document.querySelector("#notebookCount");
@@ -61,9 +62,22 @@ const importInvalidCount = document.querySelector("#importInvalidCount");
 const importMessage = document.querySelector("#importMessage");
 const importDetails = document.querySelector("#importDetails");
 const importIssues = document.querySelector("#importIssues");
+const tutorialTrigger = document.querySelector("#tutorialTrigger");
+const tutorialLayer = document.querySelector("#tutorialLayer");
+const tutorialSpotlight = document.querySelector("#tutorialSpotlight");
+const tutorialCard = document.querySelector("#tutorialCard");
+const tutorialStepLabel = document.querySelector("#tutorialStepLabel");
+const tutorialProgressBar = document.querySelector("#tutorialProgressBar");
+const tutorialTitle = document.querySelector("#tutorialTitle");
+const tutorialBody = document.querySelector("#tutorialBody");
+const tutorialActionHint = document.querySelector("#tutorialActionHint");
+const tutorialSkip = document.querySelector("#tutorialSkip");
+const tutorialBack = document.querySelector("#tutorialBack");
+const tutorialNext = document.querySelector("#tutorialNext");
 const toast = document.querySelector("#toast");
 
 const STORAGE_KEY = "contextVocab.notebook.v1";
+const TUTORIAL_KEY = "contextVocab.tutorial.v2";
 const SCHEMA_VERSION = 1;
 const APP_NAME = "ContextVocab";
 let toastTimer;
@@ -110,6 +124,64 @@ let pendingImport = {
   cards: [],
   invalidMessages: []
 };
+let tutorialStepIndex = 0;
+let tutorialIsOpen = false;
+let tutorialPositionFrame = 0;
+
+const TUTORIAL_STEPS = [
+  {
+    title: "Welcome to ContextVocab",
+    body:
+      "This short tour follows one complete learning loop. It stays out of the way while you use the page.",
+    hint: "Use Next to move forward, or Skip tour if you already know the workflow.",
+    target: () => document.querySelector(".hero-panel")
+  },
+  {
+    title: "Start with a real text",
+    body:
+      "Paste a paragraph from a README or technical article into the reading desk. The sample text is already available for practice.",
+    hint: "You can edit or replace the sample before continuing.",
+    target: () => sourceText
+  },
+  {
+    title: "Open the reading view",
+    body:
+      "Start reading turns the paragraph into clickable words while keeping the original punctuation and sentence structure.",
+    hint: "Try it: click Start reading. The tour will advance when the reading view is ready.",
+    target: () => startReadingButton,
+    advanceOn: "start-reading"
+  },
+  {
+    title: "Capture a word in context",
+    body:
+      "Click any unfamiliar word. ContextVocab finds the sentence around it and adds that sentence to the card.",
+    hint: "Try it: click the highlighted word. The tour will move to the meaning field.",
+    target: () => readerText.querySelector(".word-token"),
+    advanceOn: "word-capture"
+  },
+  {
+    title: "Write the meaning in your own words",
+    body:
+      "Your personal definition matters more than a dictionary copy because it shows how you understood the word in this sentence.",
+    hint: "A short note is optional. Select Next when your meaning is ready.",
+    target: () => wordMeaning
+  },
+  {
+    title: "Save the card",
+    body:
+      "Saving keeps the word, original context, meaning, and note in this browser. The card appears in the notebook immediately.",
+    hint: "Try it: click Save to notebook. The tour will continue after the card is saved.",
+    target: () => saveWordButton,
+    advanceOn: "card-saved"
+  },
+  {
+    title: "Manage and review your words",
+    body:
+      "Search, edit, or delete cards on the right. Start review shows the context with the word hidden so you can recall it first.",
+    hint: "Finish the tour here, or click Start review to try the recall loop right away.",
+    target: () => reviewButton
+  }
+];
 
 function updateCharacterCount() {
   const length = sourceText.value.length;
@@ -239,6 +311,7 @@ function showWordCapture(word) {
   window.setTimeout(() => {
     wordCapture.focus({ preventScroll: true });
   }, 220);
+  handleTutorialAction("word-capture");
 }
 
 function showToast(message) {
@@ -248,6 +321,159 @@ function showToast(message) {
   toastTimer = window.setTimeout(() => {
     toast.classList.remove("visible");
   }, 2600);
+}
+
+function readTutorialState() {
+  try {
+    return JSON.parse(localStorage.getItem(TUTORIAL_KEY) || "null");
+  } catch (error) {
+    return null;
+  }
+}
+
+function saveTutorialState(status) {
+  try {
+    localStorage.setItem(
+      TUTORIAL_KEY,
+      JSON.stringify({
+        version: 2,
+        status,
+        updatedAt: new Date().toISOString()
+      })
+    );
+  } catch (error) {
+    console.error("Could not save the tutorial state.", error);
+  }
+}
+
+function shouldAutoStartTutorial() {
+  const state = readTutorialState();
+  return !state || !["completed", "skipped"].includes(state.status);
+}
+
+function isVisibleTarget(element) {
+  if (!element) {
+    return false;
+  }
+
+  const style = window.getComputedStyle(element);
+  return (
+    !element.hidden &&
+    style.display !== "none" &&
+    style.visibility !== "hidden" &&
+    element.getClientRects().length > 0
+  );
+}
+
+function positionTutorial() {
+  if (!tutorialIsOpen) {
+    return;
+  }
+
+  const step = TUTORIAL_STEPS[tutorialStepIndex];
+  const target = step.target();
+
+  if (!isVisibleTarget(target)) {
+    tutorialSpotlight.hidden = true;
+    tutorialCard.dataset.position = "center";
+    return;
+  }
+
+  const rect = target.getBoundingClientRect();
+  const inset = 8;
+  tutorialSpotlight.hidden = false;
+  tutorialSpotlight.style.top = `${Math.max(4, rect.top - inset)}px`;
+  tutorialSpotlight.style.left = `${Math.max(4, rect.left - inset)}px`;
+  tutorialSpotlight.style.width = `${Math.min(
+    window.innerWidth - 8,
+    rect.width + inset * 2
+  )}px`;
+  tutorialSpotlight.style.height = `${Math.min(
+    window.innerHeight - 8,
+    rect.height + inset * 2
+  )}px`;
+  tutorialCard.dataset.position =
+    rect.top + rect.height / 2 > window.innerHeight / 2 ? "top" : "bottom";
+}
+
+function scheduleTutorialPosition() {
+  window.cancelAnimationFrame(tutorialPositionFrame);
+  tutorialPositionFrame = window.requestAnimationFrame(positionTutorial);
+}
+
+function renderTutorialStep() {
+  const step = TUTORIAL_STEPS[tutorialStepIndex];
+  tutorialStepLabel.textContent = `${tutorialStepIndex + 1} / ${
+    TUTORIAL_STEPS.length
+  }`;
+  tutorialTitle.textContent = step.title;
+  tutorialBody.textContent = step.body;
+  tutorialActionHint.textContent = step.hint;
+  tutorialActionHint.hidden = !step.hint;
+  tutorialProgressBar.style.width = `${
+    ((tutorialStepIndex + 1) / TUTORIAL_STEPS.length) * 100
+  }%`;
+  tutorialBack.disabled = tutorialStepIndex === 0;
+  tutorialNext.disabled = Boolean(step.advanceOn);
+  tutorialNext.textContent =
+    tutorialStepIndex === TUTORIAL_STEPS.length - 1
+      ? "Finish tour"
+      : step.advanceOn
+        ? "Do this step"
+        : "Next";
+
+  tutorialCard.focus({ preventScroll: true });
+  window.setTimeout(() => {
+    const target = step.target();
+    if (isVisibleTarget(target)) {
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    scheduleTutorialPosition();
+  }, 60);
+}
+
+function startTutorial() {
+  tutorialStepIndex = 0;
+  tutorialIsOpen = true;
+  tutorialLayer.hidden = false;
+  document.documentElement.classList.add("tutorial-open");
+  renderTutorialStep();
+}
+
+function finishTutorial(status = "completed", silent = false) {
+  tutorialLayer.hidden = true;
+  tutorialSpotlight.hidden = true;
+  tutorialIsOpen = false;
+  document.documentElement.classList.remove("tutorial-open");
+  saveTutorialState(status);
+
+  if (!silent) {
+    showToast(
+      status === "completed"
+        ? "Tutorial complete. Replay it any time from Tutorial."
+        : "Tutorial skipped. Reopen it any time from Tutorial."
+    );
+  }
+}
+
+function handleTutorialAction(action) {
+  if (!tutorialIsOpen) {
+    return;
+  }
+
+  const step = TUTORIAL_STEPS[tutorialStepIndex];
+  if (step.advanceOn !== action) {
+    return;
+  }
+
+  window.setTimeout(() => {
+    if (!tutorialIsOpen || tutorialStepIndex >= TUTORIAL_STEPS.length - 1) {
+      return;
+    }
+
+    tutorialStepIndex += 1;
+    renderTutorialStep();
+  }, 350);
 }
 
 function persistCards(nextCards) {
@@ -1014,6 +1240,13 @@ function showNextReviewCard() {
 }
 
 function startReviewSession() {
+  if (
+    tutorialIsOpen &&
+    tutorialStepIndex === TUTORIAL_STEPS.length - 1
+  ) {
+    finishTutorial("completed", true);
+  }
+
   const dueCards = cards
     .filter((card) => new Date(card.dueAt).getTime() <= Date.now())
     .sort(
@@ -1140,6 +1373,7 @@ function saveCurrentCard(event) {
   renderNotebook();
   closeCapture();
   showToast(`${word} was saved to your notebook.`);
+  handleTutorialAction("card-saved");
 }
 
 sourceText.addEventListener("input", updateCharacterCount);
@@ -1164,6 +1398,7 @@ function startReading() {
   window.setTimeout(() => {
     readerPreview.focus({ preventScroll: true });
   }, 250);
+  handleTutorialAction("start-reading");
 }
 
 startReadingButton.addEventListener("click", startReading);
@@ -1258,6 +1493,26 @@ importDialog.addEventListener("close", () => {
   };
 });
 
+tutorialTrigger.addEventListener("click", startTutorial);
+tutorialSkip.addEventListener("click", () => finishTutorial("skipped"));
+tutorialBack.addEventListener("click", () => {
+  if (tutorialStepIndex > 0) {
+    tutorialStepIndex -= 1;
+    renderTutorialStep();
+  }
+});
+tutorialNext.addEventListener("click", () => {
+  if (tutorialStepIndex === TUTORIAL_STEPS.length - 1) {
+    finishTutorial("completed");
+    return;
+  }
+
+  tutorialStepIndex += 1;
+  renderTutorialStep();
+});
+window.addEventListener("resize", scheduleTutorialPosition);
+window.addEventListener("scroll", scheduleTutorialPosition, { passive: true });
+
 wordSearch.addEventListener("input", renderNotebook);
 
 wordList.addEventListener("click", (event) => {
@@ -1297,6 +1552,11 @@ wordList.addEventListener("click", (event) => {
 });
 
 document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && tutorialIsOpen) {
+    finishTutorial("skipped");
+    return;
+  }
+
   if (event.key === "Escape" && !wordCapture.hidden) {
     closeCapture();
     startReadingButton.focus();
@@ -1312,4 +1572,8 @@ window.addEventListener("storage", (event) => {
 
 updateCharacterCount();
 renderNotebook();
+
+if (shouldAutoStartTutorial()) {
+  window.setTimeout(startTutorial, 650);
+}
 
