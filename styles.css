@@ -1598,6 +1598,98 @@ mark {
   letter-spacing: -0.035em;
 }
 
+.author-credits {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(220px, 0.8fr);
+  gap: 12px 22px;
+  margin-bottom: 18px;
+  padding: 16px;
+  border: 1px solid rgba(23, 53, 45, 0.12);
+  border-radius: 15px;
+  background:
+    linear-gradient(135deg, rgba(215, 241, 113, 0.18), transparent 52%),
+    rgba(248, 244, 233, 0.74);
+}
+
+.author-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.author-avatar {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 13px;
+  background: var(--ink);
+  color: var(--paper-bright);
+  font-family: var(--serif);
+  font-size: 18px;
+}
+
+.author-kicker {
+  margin: 0 0 2px;
+  color: rgba(73, 97, 89, 0.7);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.author-identity h3 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 19px;
+  letter-spacing: 0.02em;
+}
+
+.author-affiliation {
+  margin: 3px 0 0;
+  color: var(--ink-soft);
+  font-size: 9px;
+  line-height: 1.45;
+}
+
+.author-bio {
+  align-self: end;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 9px;
+  line-height: 1.6;
+}
+
+.author-ai {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: max-content max-content 1fr;
+  gap: 8px 12px;
+  align-items: center;
+  padding-top: 11px;
+  border-top: 1px solid var(--line);
+}
+
+.author-ai span {
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(23, 53, 45, 0.08);
+  color: var(--ink);
+  font-size: 8px;
+  font-weight: 800;
+}
+
+.author-ai strong {
+  font-size: 9px;
+}
+
+.author-ai p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 8px;
+  line-height: 1.5;
+}
+
 .info-tabs {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -2739,6 +2831,21 @@ mark {
 
   .info-tabs {
     grid-template-columns: 1fr;
+  }
+
+  .author-credits {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .author-ai {
+    grid-column: auto;
+    grid-template-columns: max-content 1fr;
+  }
+
+  .author-ai p {
+    grid-column: 1 / -1;
   }
 
   .design-decisions {
